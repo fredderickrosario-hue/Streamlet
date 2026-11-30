@@ -20,10 +20,18 @@ const uiSet = patch => {
 /* ---- small helpers used elsewhere ---- */
 const LANG_META = {en:'', fr:'fr-FR', es:'es-MX'};                       // the app language -> TMDB's language for titles, descriptions and artwork
 const effLang = () => { const u = uiGet(); return I18N_NAMES[u.lang] ? u.lang : I18N_NAMES[u.appLang] ? u.appLang : 'en'; };   // the profile's own, else this device's
-const metaLang = () => { const u = uiGet(); if (I18N_NAMES[u.lang]) return LANG_META[u.lang]; return u.metaLang || LANG_META[effLang()] || ''; };
+const metaLang = () => {                                                // titles, descriptions and artwork always in the app's language; the device setting only picks the variant (Français (Canada) / (France))
+  const u = uiGet(), l = effLang();
+  return u.metaLang && String(u.metaLang).slice(0, 2) === l ? u.metaLang : LANG_META[l] || '';
+};
+let langLast = null;
+function langCaches(){                                                   // what was made in another language goes (profile switch, setting change)
+  const k = metaLang(); if (langLast === k) return; langLast = k;
+  for (const m of [tmMineMem, tmRecMem, recsCache, heroFoundMem, warmC, eoMem, locMem, nhMem, serMem]) m.clear();
+  try { heroPool = []; } catch {}
+}
 function langChanged(){                                                  // menus now; titles and rows as they load again
-  i18nSet(effLang());
-  try { tmMineMem.clear(); } catch {} try { if (typeof eoMem !== 'undefined') eoMem.clear(); } catch {}
+  i18nSet(effLang()); langCaches();
   try { if (!$('#home').hidden && cur) renderHome(); } catch {}
 }
 const spaceTheme = sp => { const t = uiGet().theme; return t && t !== 'space' && THEMES[t] ? t : sp ? sp.theme : 'ember'; };
@@ -193,11 +201,14 @@ function settingsPlus(){
   const al = $('#setAppLang');
   al.replaceChildren(...Object.entries(I18N_NAMES).map(([v, n]) => h('option', {value:v, 'data-ni':''}, n)));
   al.value = I18N_NAMES[u.appLang] ? u.appLang : 'en';
-  al.onchange = () => { uiSet({appLang:al.value}); langChanged(); };
+  al.onchange = () => { uiSet({appLang:al.value}); langChanged(); mlFill(); };
   const ml = $('#setMetaLang');
-  ml.replaceChildren(...[['', 'Same as the app language'], ['en-US', 'English'], ['fr-CA', 'Français (Canada)'], ['fr-FR', 'Français (France)'], ['es-ES', 'Español'], ['es-MX', 'Español (México)'], ['pt-BR', 'Português (Brasil)'],
-    ['de-DE', 'Deutsch'], ['it-IT', 'Italiano'], ['ja-JP', '日本語'], ['ko-KR', '한국어']].map(([v, n]) => h('option', {value:v}, n)));
-  ml.value = u.metaLang || '';
+  const mlFill = () => {                                                  // only versions of the app language: titles always follow it
+    const l = effLang(), vs = {en:[['en-US', 'English (US)'], ['en-GB', 'English (UK)']], fr:[['fr-CA', 'Français (Canada)'], ['fr-FR', 'Français (France)']], es:[['es-MX', 'Español (México)'], ['es-ES', 'Español (España)']]}[l] || [];
+    ml.replaceChildren(h('option', {value:''}, 'Same as the app language'), ...vs.map(([v, n]) => h('option', {value:v, 'data-ni':''}, n)));
+    const cm = uiGet().metaLang; ml.value = vs.some(x => x[0] === cm) ? cm : '';
+  };
+  mlFill();
   ml.onchange = () => { uiSet({metaLang:ml.value}); langChanged(); toast('Rows and title pages use it as they load'); };
   const rg = $('#setRegion');
   rg.replaceChildren(...[['CA', 'Canada'], ['US', 'United States'], ['GB', 'United Kingdom'], ['FR', 'France'], ['BE', 'Belgium'], ['CH', 'Switzerland'], ['AU', 'Australia'], ['IE', 'Ireland'],

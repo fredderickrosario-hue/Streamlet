@@ -234,7 +234,7 @@ function fillSettingsUI(){
 function loadProfileData(){
   settings = {subLang:'off', audioLang:'any', ...pget('settings', {})};
   fillSettingsUI();
-  try { i18nSet(effLang()); } catch {}                                    // the app in this profile's language
+  try { i18nSet(effLang()); langCaches(); } catch {}                      // the app (and its titles) in this profile's language
 }
 async function selectProfile(p){
   try { if (!(await kidGate(p))) return; } catch {}                    // leaving a kids profile that has a PIN

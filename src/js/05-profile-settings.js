@@ -253,7 +253,7 @@ function psShow(){
     const name = () => h('div', {class:'psname'}, it.name), a = typeof artKnown === 'function' ? artKnown({id:it.id}) : null;
     tin.replaceChildren(h('div', {class:'pstag'}, it.tag), it.tall ? null : a && a.lg   // the title logo when TMDB has one, the name otherwise (a poster already shows its title)
       ? h('img', {class:'pslogo', src:a.lg, alt:it.name, onerror:e => e.target.replaceWith(name())}) : name());
-    if (!it.tall && (!a || a.v !== 2) && typeof artFor === 'function') artFor({id:it.id, type:it.type}).then(x => {   // not looked up yet: swap the name for the logo when it arrives
+    if (!it.tall && (!a) && typeof artFor === 'function') artFor({id:it.id, type:it.type}).then(x => {   // not looked up yet: swap the name for the logo when it arrives
       if (x && x.lg && psList[psI % psList.length] === it && tin.isConnected) { const n = tin.querySelector('.psname'); if (n) n.replaceWith(h('img', {class:'pslogo', src:x.lg, alt:it.name, onerror:e => e.target.replaceWith(name())})); }
     }).catch(() => {});
   };

@@ -320,7 +320,7 @@ Korean ||| Coréen ||| Coreano
 Language ||| Langue ||| Idioma
 Language first ||| Langue d’abord ||| Idioma primero
 Language in this space ||| Langue dans cet espace ||| Idioma en este espacio
-Language of TMDB titles, descriptions and artwork. Other addons use their own ||| Langue des titres, résumés et visuels de TMDB. Les autres addons utilisent la leur ||| Idioma de los títulos, descripciones e imágenes de TMDB. Los demás addons usan el suyo
+Which version of the app language TMDB uses for titles, descriptions and artwork ||| La version de la langue de l’app utilisée par TMDB pour les titres, résumés et visuels ||| Qué variante del idioma de la app usa TMDB para títulos, descripciones e imágenes
 Largest file ||| Plus gros fichier ||| Archivo más grande
 Last checked~ ||| Dernière vérification :~ ||| Última comprobación:~
 Last space you used ||| Dernier espace utilisé ||| Último espacio usado

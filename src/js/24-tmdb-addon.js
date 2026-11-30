@@ -263,10 +263,14 @@ async function tmMine(c, extra, only){
 }
 TM_FLAVORS.marvel.desc = 'The MCU only (story order, release order, the six phases, each hero), then the rest of Marvel sorted by family: X-Men, Sony Spider-Man, Fantastic Four, Marvel Television, animation.';
 /* one title from the list -> its TMDB entry (looked up once, kept on this device) */
-const tmCurMap = (() => { let m = null; return () => (m = m || lsGet('streamlet.tmcur', {})); })();
+const tmCurMap = (() => { let m = null; return () => {
+  if (m) return m; m = lsGet('streamlet.tmcur', {}) || {};
+  for (const k of Object.keys(m)) if (!/^[a-z]{2}(-[A-Z]{2})?\|/.test(k)) delete m[k];   // entries from before they were kept per language (some were in the TV's language)
+  return m;
+}; })();
 let tmCurT = 0;
 async function tmFind(spec){
-  const [t, y, k] = spec.split('|'), kind = k === 'tv' ? 'tv' : 'movie', key = kind + '|' + t + '|' + y, map = tmCurMap();
+  const [t, y, k] = spec.split('|'), kind = k === 'tv' ? 'tv' : 'movie', key = (metaLang() || 'en') + '|' + kind + '|' + t + '|' + y, map = tmCurMap();   // per language: the entry keeps its title and description
   if (map[key]) return map[key];
   const r = await tmLimit(() => tmdbGet(`/search/${kind}?query=${enc(t.replace(/\*$/, ''))}&include_adult=false`, tmKey())), res = r.results || [];
   const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''), yr = x => +String(x.release_date || x.first_air_date || '').slice(0, 4);

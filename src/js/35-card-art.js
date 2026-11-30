@@ -10,19 +10,19 @@ const artBusy = new Map();
 function artFor(meta){
   const id0 = String(meta.itemId || meta.id || ''); if (!id0 || typeof tmKey !== 'function' || !tmKey()) return Promise.resolve(null);
   const l2 = String(metaLang() || 'en').slice(0, 2).toLowerCase(), id = artKey(id0);   // remembered per language: the title is written in the picture
-  const hit = artMem()[id]; if (hit && hit.v === 2 && Date.now() - hit.t < 30 * 864e5) return Promise.resolve(hit);
+  const hit = artMem()[id]; if (hit && hit.v === 3 && Date.now() - hit.t < 30 * 864e5) return Promise.resolve(hit);   // v3: looked up in the profile's language (older ones used the TV's own language)
   if (artBusy.has(id)) return artBusy.get(id);
   const p = (async () => {
     let ref = null;
     if (/^tt\d+$/.test(id0)) ref = await tmIdOf(id0);
     else { const m = /^tmdb:(\d+)/.exec(id0); if (m) ref = {k:(meta.type === 'movie' ? 'movie' : 'tv'), id:m[1]}; }
-    if (!ref) { artMem()[id] = {t:Date.now(), v:2}; artSave(); return artMem()[id]; }
+    if (!ref) { artMem()[id] = {t:Date.now(), v:3}; artSave(); return artMem()[id]; }
     let r; try { r = await tmLimit(() => tmdbGet(`/${ref.k}/${ref.id}/images?include_image_language=${l2},en,null`, tmKey())); } catch { return null; }
     const rank = x => (x.iso_639_1 === l2 ? 2 : 1) * 100 + (x.vote_average || 0);
     const titled = (r.backdrops || []).filter(b => b.iso_639_1 === l2 || b.iso_639_1 === 'en').sort((a, b) => rank(b) - rank(a))[0];
     const logo = (r.logos || []).filter(b => b.iso_639_1 === l2 || b.iso_639_1 === 'en').sort((a, b) => rank(b) - rank(a))[0];
     const clean = (r.backdrops || []).filter(b => !b.iso_639_1).sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0))[0];
-    const out = {t:Date.now(), v:2};
+    const out = {t:Date.now(), v:3};
     const pst = l2 !== 'en' && (r.posters || []).filter(b => b.iso_639_1 === l2).sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0))[0];
     if (pst) out.ps = TM_IMG + 'w342' + pst.file_path;                    // the poster in this language (phone cards)
     if (logo) out.lg = TM_IMG + 'w500' + logo.file_path;                // the title logo on its own (profile picker slideshow)
@@ -33,7 +33,7 @@ function artFor(meta){
   artBusy.set(id, p); return p;
 }
 const artKey = id => { const l = String(metaLang() || 'en').slice(0, 2).toLowerCase(); return l === 'en' ? id : id + '|' + l; };
-const artKnown = meta => { const id = artKey(String(meta.itemId || meta.id || '')), x = id && artMem()[id]; return x && Date.now() - x.t < 30 * 864e5 ? x : null; };
+const artKnown = meta => { const id = artKey(String(meta.itemId || meta.id || '')), x = id && artMem()[id]; return x && x.v === 3 && Date.now() - x.t < 30 * 864e5 ? x : null; };
 /* no titled art: the wide picture (or the poster over a blurred copy) with the title written on it */
 function wideFallback(p, meta){
   p.classList.remove('pend', 'art'); p.querySelectorAll('img,.wname').forEach(x => x.remove());
@@ -111,7 +111,7 @@ function posterLoc(p, meta){
   if (!metaLang() || !('IntersectionObserver' in window)) return;
   const known = artKnown(meta);
   const put = a => { const img = p.querySelector('img'); if (a && a.ps && img && img.src !== a.ps) img.src = a.ps; };
-  if (known && known.v === 2) { put(known); return; }
+  if (known) { put(known); return; }
   p._locMeta = meta;
   if (!psIO) psIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { psIO.unobserve(e.target); const m = e.target._locMeta; artFor(m).then(a => put2(e.target, a)).catch(() => {}); } }, {rootMargin:'400px 400px'});
   const put2 = (el, a) => { const img = el.querySelector('img'); if (a && a.ps && img) img.src = a.ps; };

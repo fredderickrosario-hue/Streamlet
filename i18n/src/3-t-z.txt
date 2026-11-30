@@ -40,6 +40,7 @@ This stream type is not supported. ||| Ce type de source n’est pas pris en cha
 Thriller ||| Suspense ||| Suspenso
 Timed out ||| Délai dépassé ||| Tiempo agotado
 Titles and descriptions ||| Titres et résumés ||| Títulos y descripciones
+Titles and artwork ||| Titres et visuels ||| Títulos e imágenes
 Titles in these genres are left out of rows and search ||| Les titres de ces genres sont exclus des rangées et de la recherche ||| Los títulos de estos géneros se excluyen de las filas y la búsqueda
 Titles you started and the next episode of shows you follow ||| Les titres commencés et le prochain épisode des séries suivies ||| Los títulos que empezaste y el siguiente episodio de las series que sigues
 Too many tries. Wait a minute. ||| Trop d’essais. Attendez une minute. ||| Demasiados intentos. Espera un minuto.
