@@ -228,6 +228,7 @@ function moveFocus(dir, rep){
     return;
   }
   /* Up / Down: the next line, same column */
+  if (!inNav && epStep(cur, dir, rep)) return;
   if (tv && !inNav && tvRowStep(cur, dir)) return;
   let N = lines[li + (dir === 'down' ? 1 : -1)];
   const cols = inNav ? [] : navZones(root, list).filter(z => z !== zone && !(zone && zone.matches('#search .skb, #search .sres') && z.matches('#search .skb, #search .sres')));
@@ -265,7 +266,8 @@ function tvEntryReveal(el, lock){
     const want = !row || row.closest('.dtabtv') || row === dp.querySelector('.drow') ? 0 : dp.scrollTop + (row.getBoundingClientRect().top - dr.top - 74 * k) / k;   // tabbed: the tab bar stays at the top
     dp.scrollTo({top:Math.max(0, want), behavior:'smooth'});
   }
-  const vs = el.closest('.evlist,.scol,.dtabtv .dsim,.ddcast');                                  // tabbed show page: the season column and the episode list scroll up and down
+  const ev = el.closest('#detail .evlist'); if (ev) epCar(ev, el.closest('.ep') || el);
+  const vs = el.closest('.scol,.dtabtv .dsim,.ddcast');                                  // tabbed show page: the season column and the episode list scroll up and down
   if (vs) {
     const item = el.closest('.evlist > *, .scol > *, .dsim > *, .ddcast > *') || el, sr = vs.getBoundingClientRect(), br = item.getBoundingClientRect(), kk = sr.height / (vs.offsetHeight || sr.height) || 1, m = 40 * kk;
     if (item === vs.firstElementChild) vs.scrollTo({top:0, behavior:'smooth'});
@@ -332,6 +334,7 @@ function tvRows(slot, dir){
   const all = tvSlots(), i = all.indexOf(slot), was = rows.querySelector('.rcur');
   rows.querySelectorAll('.rshow,.rcur').forEach(x => x.classList.remove('rshow', 'rcur'));
   slot.classList.add('rshow', 'rcur'); if (i >= 0 && all[i + 1]) all[i + 1].classList.add('rshow');
+  if (i >= 0) [all[i - 1], all[i + 1], all[i + 2], all[i + 3]].forEach(r => prepRow(r));   // the rows around it are ready before they show
   b.classList.add('rowsfix');
   rows.classList.toggle('rgo-u', dir === 'up');
   if (was && was !== slot) { slot.style.animation = 'none'; void slot.offsetWidth; slot.style.animation = ''; }   // replay the short slide-in
@@ -351,6 +354,27 @@ function tvRowStep(cur, dir){
   const land = navLand({row:strip, els}, (x.left + x.right) / 2, null);
   if (land) { navVert = true; try { land.focus({preventScroll:true}); } finally { navVert = false; } }
   window.scrollTo(0, 0);
+  return true;
+}
+/* TV show page, Episodes tab: the episode list is a carousel too - the episode you're on sits at the top of the list,
+   the next ones below it, the ones before are hidden; Up / Down swap them (a short slide), the list never scrolls */
+function epCar(list, item, dir){
+  const items = [...list.querySelectorAll(':scope > .ep')], i = items.indexOf(item);
+  if (i < 0) return;
+  if (list._cur && !list.contains(list._cur)) list._cur = null;
+  if (list._cur === item) return;
+  const had = !!list._cur; list._cur = item;
+  items.forEach((x, k) => { x.classList.toggle('ehid', k < i); x.classList.remove('eanim'); });
+  list.scrollTop = 0;
+  if (had && dir) { list.classList.toggle('go-u', dir === 'up'); void item.offsetWidth; item.classList.add('eanim'); }
+  items.slice(Math.max(0, i - 1), i + 5).forEach(x => prepRow(x, 1));             // the episodes around it: pictures ready before they show
+}
+function epStep(cur, dir, rep){
+  if (!document.body.classList.contains('tv') || !cur || !cur.closest) return false;
+  const list = cur.closest('#detail .evlist'), ep = cur.closest('.ep'); if (!list || !ep) return false;
+  const items = [...list.querySelectorAll(':scope > .ep')], t = items[items.indexOf(ep) + (dir === 'down' ? 1 : -1)];
+  if (!t) return false;                                                   // first / last episode: the usual way out (Up goes to the tabs)
+  epCar(list, t, dir); navGo(t, dir, rep, true, null);
   return true;
 }
 function revealEl(el, dir, rep, tv, edge){

@@ -392,3 +392,8 @@ body.tv #episode .dp2 .enext .ep .eover{display:-webkit-box;-webkit-line-clamp:3
 body.tv #episode .dp2 .enext .ep:focus-visible{outline:3px solid #fff;outline-offset:-3px;background:rgba(255,255,255,.08);transform:none}
 body.tv #episode .dp2 .enext .ep:focus-visible .ethumb::after{opacity:0}
 body.tv #episode .allep{display:inline-block;margin:14px 0 0;padding:11px 26px;border:0;border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+/* Episodes tab carousel (epCar in 12-tv-search-remote.js): episodes before the one you're on are hidden, the list doesn't scroll */
+body.tv #detail .evlist{overflow:hidden}
+body.tv #detail .evlist > .ep.ehid{display:none}
+body.tv #detail .evlist > .ep.eanim{animation:rIn .18s cubic-bezier(.2,.7,.2,1)}
+body.tv #detail .evlist.go-u > .ep.eanim{animation-name:rInU}

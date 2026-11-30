@@ -48,7 +48,7 @@ let artIO = null;
 function artWatch(p, meta){
   if (!('IntersectionObserver' in window)) return;
   p._artMeta = meta;
-  if (!artIO) artIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { artIO.unobserve(e.target); artApply(e.target); } }, {rootMargin:'300px 600px'});
+  if (!artIO) artIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { artIO.unobserve(e.target); if (!e.target._artGo) { e.target._artGo = true; artApply(e.target); } } }, {rootMargin:'300px 600px'});
   artIO.observe(p);
 }
 async function artApply(p){
@@ -61,4 +61,17 @@ async function artApply(p){
     const img = new Image(); img.decoding = 'async';
     img.onload = () => artShow(p, a); img.onerror = () => wideFallback(p, meta); img.src = a.u;
   } else if (p.classList.contains('pend') || !p.classList.contains('art')) wideFallback(p, meta);
+}
+
+/* TV carousels: get a hidden row (or episode) ready before it shows - its card art looked up and its pictures downloaded -
+   so it appears complete instead of filling in. Only the first cards of a row (the ones that will be on screen). */
+function prepRow(root, max = 8){
+  if (!root) return;
+  let n = 0;
+  for (const c of root.querySelectorAll('.card, .ep')) {
+    if (n++ >= max) break;
+    const p = c.querySelector('.poster.wide.pend');
+    if (p && !p._artGo) { p._artGo = true; if (artIO) artIO.unobserve(p); artApply(p); }
+    for (const img of c.querySelectorAll('img[loading="lazy"]')) img.loading = 'eager';
+  }
 }
