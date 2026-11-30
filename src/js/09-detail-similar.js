@@ -388,7 +388,7 @@ function openEpisode(addon, type, meta, v, sorted, again){
       ed.ontouchend = e => { if (ed.scrollTop > innerHeight * .5 || e.target.closest('.dp2')) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; if (Math.abs(dx) > 80 && Math.abs(dy) < 50) ed._step(dx < 0 ? 1 : -1); };
     }
     for (const [cls, ok, label] of [['l', at > 0, '‹'], ['r', at >= 0 && at < sorted.length - 1, '›']]) if (ok) ed.append(h('div', {class:'dnav ' + cls, 'aria-hidden':'true'}, label));
-    manualSources(streamsBox, () => loadStreams(type, v.id, streamsBox, meta.name, base));
+    manualSources(streamsBox, () => loadStreams(type, v.id, streamsBox, meta.name, base), base.sid ? (m => m ? `Sources are asked for IMDb's S${m[1]} E${m[2]}${v.parts > 1 ? '–' + (+m[2] + v.parts - 1) : ''} (it numbers this show differently).` : '')(/:(\d+):(\d+)$/.exec(base.sid)) : '');
   }
 }
 
@@ -659,9 +659,10 @@ function streamCard(st, title, ctx){
   return card;
 }
 /* with auto-pick on the list stays hidden until asked for; otherwise it loads right away */
-function manualSources(box, load){
-  if (!autoPickOn()) { load(); return; }
-  box.replaceChildren(h('p', {class:'hint', style:'margin:6px 0 10px'}, 'Play picks the best source for you.'),
+function manualSources(box, load, note){
+  const nt = note ? h('p', {class:'hint', style:'margin:6px 0 4px'}, note) : null;
+  if (!autoPickOn()) { load(); if (nt) box.prepend(nt); return; }
+  box.replaceChildren(...(nt ? [nt] : []), h('p', {class:'hint', style:'margin:6px 0 10px'}, 'Play picks the best source for you.'),
     h('button', {class:'btn ghost manualbtn', type:'button', onclick:() => load()}, 'Choose a source myself'));
 }
 async function loadStreams(type, id, box, title, base = {}){
