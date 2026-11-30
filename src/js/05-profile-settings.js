@@ -172,7 +172,10 @@ async function pickProfileFx(pr, tile){
     cover.animate([{opacity:0}, {opacity:1}], {duration:380, fill:'forwards', easing:'ease'});
     await animDone(f.animate([{transform:start}, {transform:mid}], {duration:480, easing:'cubic-bezier(.25,.8,.25,1)', fill:'forwards'}));
     await new Promise(r => setTimeout(r, 320));                      // hold in the middle
-    await selectProfile(pr); P.style.opacity = ''; P.style.transition = '';
+    const bar = h('div', {class:'pcbar'}, h('i')); cover.append(bar);  // ... with a progress bar under it while the space gets ready
+    loadProg = f => { bar.classList.add('on'); bar.firstChild.style.width = Math.round(Math.max(.03, Math.min(1, f)) * 100) + '%'; };
+    try { await selectProfile(pr); } finally { loadProg = null; }
+    bar.style.opacity = '0'; P.style.opacity = ''; P.style.transition = '';
     await nextFrames(3);
     let tgt = null, tr = null, prevR = null;
     for (let i = 0; i < 45 && !tgt; i++) {                            // up to ~2.5 s for the destination to exist and sit still

@@ -1,6 +1,6 @@
 /* ---------- warm a space before it is shown: its rows are fetched first, so Home is full the moment it appears ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function warmSpace(sp, cap = 8000){
+async function warmSpace(sp, cap = 8000, onProg){
   if (!sp || !addons.length) return;
   const oc = cur, jobs = [];
   cur = sp;
@@ -15,8 +15,10 @@ async function warmSpace(sp, cap = 8000){
     if (profile && !tmMade) { try { for (const s of personalSeeds().seeds.slice(0, 6)) jobs.push(personalRecs(s).catch(() => {})); } catch {} }   // the "Because you watched / liked" rows
     if (profile) jobs.push(heroFind(sp).catch(() => {}));                         // the hero's own slides: new episodes and returning seasons
   } finally { cur = oc; }
+  if (onProg && jobs.length) { let k = 0; jobs.forEach(j => j.finally(() => { try { onProg(++k / jobs.length); } catch {} })); }
   await Promise.race([Promise.allSettled(jobs), sleep(cap)]);
 }
+let loadProg = null;                                                       // the profile animation's own progress bar, while it holds in the middle
 /* a small loading screen, only if it takes more than a blink */
 function warmCover(label, emoji, theme){
   const t = THEMES[theme] || THEMES.ember;
@@ -28,12 +30,17 @@ function warmCover(label, emoji, theme){
       h('div', {class:'splsub'}, 'Getting your rows ready'),
       h('div', {class:'splbar'}, h('i'))));
   const tm = setTimeout(() => document.body.append(el), 160);
-  return () => { clearTimeout(tm); if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 260); } };
+  const done = () => { clearTimeout(tm); if (el.isConnected) { el.classList.add('out'); setTimeout(() => el.remove(), 260); } };
+  const bar = el.querySelector('.splbar');
+  done.set = f => { bar.classList.add('det'); bar.firstChild.style.width = Math.round(Math.max(.03, Math.min(1, f)) * 100) + '%'; };   // real progress once it's known
+  return done;
 }
 let opening = false;
 async function openSpace(id){
   const sp = spaces.find(s => s.id === id); if (!sp || opening) return;
   opening = true; const done = warmCover(sp.name, sp.icon ? sp : sp.emoji, sp.theme);
-  try { await warmSpace(sp, 6000); } catch {}
-  enterSpace(id); done(); opening = false;
+  try { await warmSpace(sp, 6000, f => done.set(f * .5)); } catch {}      // first half: the rows' lists
+  enterSpace(id);
+  try { await homePrep(f => done.set(.5 + f * .5), 6000); } catch {}       // second half: their pictures
+  done(); opening = false;
 }

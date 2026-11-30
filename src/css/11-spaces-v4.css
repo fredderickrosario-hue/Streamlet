@@ -64,3 +64,8 @@ body.tv .spload .splbar{width:240px}
 #spaceBtn .spico{width:1.25em;height:1.25em;vertical-align:-.28em}
 .spico.pic img{width:100%;height:100%;object-fit:contain;display:block}
 .spico.avengers img{filter:invert(1) brightness(.92)}   /* the dark grey A turned light, so it shows on the dark tiles */
+.spload .splbar.det i{animation:none;width:3%;transition:width .3s ease}
+/* the profile animation's progress bar, under the avatar while it holds in the middle */
+.pcover .pcbar{position:absolute;left:50%;top:calc(50% + 96px);width:200px;height:4px;margin-left:-100px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;opacity:0;transition:opacity .25s}
+.pcover .pcbar.on{opacity:1}
+.pcover .pcbar i{position:absolute;top:0;bottom:0;left:0;width:3%;border-radius:4px;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)));transition:width .3s ease}

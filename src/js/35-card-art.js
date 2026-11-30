@@ -48,7 +48,7 @@ let artIO = null;
 function artWatch(p, meta){
   if (!('IntersectionObserver' in window)) return;
   p._artMeta = meta;
-  if (!artIO) artIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { artIO.unobserve(e.target); if (!e.target._artGo) { e.target._artGo = true; artApply(e.target); } } }, {rootMargin:'300px 600px'});
+  if (!artIO) artIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) artGo(e.target); }, {rootMargin:'300px 600px'});
   artIO.observe(p);
 }
 async function artApply(p){
@@ -58,20 +58,45 @@ async function artApply(p){
   if (!p.isConnected) return;
   if (a && (a.u || a.l)) {                                            // load the picture first, then swap: no half-drawn card
     if (!a.u) return artShow(p, a);
-    const img = new Image(); img.decoding = 'async';
-    img.onload = () => artShow(p, a); img.onerror = () => wideFallback(p, meta); img.src = a.u;
+    return new Promise(res => { const img = new Image(); img.decoding = 'async';
+      img.onload = () => { artShow(p, a); res(); }; img.onerror = () => { wideFallback(p, meta); res(); }; img.src = a.u; });
   } else if (p.classList.contains('pend') || !p.classList.contains('art')) wideFallback(p, meta);
 }
 
+/* look a card's art up now (once); the promise settles when its picture is on the card */
+function artGo(p){
+  if (!p._artP) { p._artGo = true; if (artIO) artIO.unobserve(p); p._artP = artApply(p).catch(() => {}); }
+  return p._artP;
+}
 /* TV carousels: get a hidden row (or episode) ready before it shows - its card art looked up and its pictures downloaded -
-   so it appears complete instead of filling in. Only the first cards of a row (the ones that will be on screen). */
-function prepRow(root, max = 8){
+   so it appears complete instead of filling in */
+function prepRow(root, max = 99){
   if (!root) return;
   let n = 0;
   for (const c of root.querySelectorAll('.card, .ep')) {
     if (n++ >= max) break;
-    const p = c.querySelector('.poster.wide.pend');
-    if (p && !p._artGo) { p._artGo = true; if (artIO) artIO.unobserve(p); artApply(p); }
+    const p = c.querySelector('.poster.wide.pend'); if (p) artGo(p);
     for (const img of c.querySelectorAll('img[loading="lazy"]')) img.loading = 'eager';
   }
+}
+/* TV home: every row of the page gets ready (art + pictures). Waits (up to cap) for what shows first in each row
+   - the first 8 cards - and reports progress for the loading screen; the rest carry on in the background. */
+async function homePrep(onProg, cap = 6000){
+  const t0 = Date.now();
+  await Promise.race([homeLoad, sleep(cap * .6)]);
+  await nextFrames(2);
+  const rows = $('#rows'), prog = f => { try { onProg && onProg(f); } catch {} };
+  if (!rows || !document.body.classList.contains('tv')) { prog(1); return; }
+  const wait = [];
+  for (const r of rows.querySelectorAll('.row, .gstrip')) [...r.querySelectorAll('.card')].forEach((c, k) => {
+    let pr = null;
+    const p = c.querySelector('.poster.wide');
+    if (p && p.classList.contains('pend')) pr = artGo(p);
+    else if (p && p._artP) pr = p._artP;
+    else { const img = c.querySelector('img'); if (img) { if (img.loading === 'lazy') img.loading = 'eager'; if (!img.complete) pr = new Promise(res => { img.addEventListener('load', res, {once:true}); img.addEventListener('error', res, {once:true}); }); } }
+    if (pr && k < 8) wait.push(pr);
+  });
+  if (!wait.length) { prog(1); return; }
+  let n = 0; wait.forEach(w => w.then(() => prog(++n / wait.length)));
+  await Promise.race([Promise.allSettled(wait), sleep(Math.max(300, cap - (Date.now() - t0)))]);
 }

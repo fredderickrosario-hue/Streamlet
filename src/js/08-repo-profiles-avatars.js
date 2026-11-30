@@ -239,8 +239,9 @@ async function selectProfile(p){
   const sp = last && spacesFor().find(x => x.id === last) || (p.kids ? spacesFor()[0] : null);
   if (!sp) { showLauncher(); return; }
   const done = (!pfx && !document.getElementById('intro') && !$('#profiles').hidden) ? warmCover(profile.name) : null;   // the boot logo / the profile animation already cover the wait
-  try { await warmSpace(sp, 8000); } catch {}
-  if (profile === p) enterSpace(sp.id);
+  const prog = f => { try { if (done && done.set) done.set(f); if (loadProg) loadProg(f); } catch {} };
+  try { await warmSpace(sp, 8000, f => prog(f * .5)); } catch {}
+  if (profile === p) { enterSpace(sp.id); if (done || pfx) { try { await homePrep(f => prog(.5 + f * .5), 6000); } catch {} } }   // a loading screen is up: keep it until the rows' pictures are in
   if (done) done();
 }
 

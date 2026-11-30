@@ -117,6 +117,7 @@ async function renderResults(query, box, tok){
   if (!jobs.length) { note.textContent = 'None of your addons support search.'; return; }
   await Promise.all(jobs); loading = false; clearTimeout(t); paint();
 }
+let homeLoad = Promise.resolve();
 async function renderHome(query = $('#q').value.trim(), target){
   const tok = ++homeTok, box = target || $('#rows');
   box.replaceChildren(); if (!target) { renderTabs(); document.body.classList.remove('rowsfix'); }
@@ -143,7 +144,8 @@ async function renderHome(query = $('#q').value.trim(), target){
   if (!target && !query) dlOfflineRow(box);                                   // no connection: your downloads first (28-downloads.js)
   if (!target && rowOn('cw')) { box.append(h('div', {id:'cwBox'})); renderCW(); }
   if (!target && !tabs || !target && tabs && !view.genre && view.tab !== 'new') favRow(box, tok, tabs ? view.tab : 'home');   // Your genres (Settings > Personalization)
-  if (personal) { const pbox = h('div', {id:'pBox'}); box.append(pbox); renderPersonal(pbox, tok).then(ok => { if (!ok && hideCats && tok === homeTok) { personalSkip = true; renderHome(query, target); } }).catch(() => { if (hideCats && tok === homeTok) { personalSkip = true; renderHome(query, target); } }); }
+  let pP = null;
+  if (personal) { const pbox = h('div', {id:'pBox'}); box.append(pbox); pP = renderPersonal(pbox, tok); pP.then(ok => { if (!ok && hideCats && tok === homeTok) { personalSkip = true; renderHome(query, target); } }).catch(() => { if (hideCats && tok === homeTok) { personalSkip = true; renderHome(query, target); } }); }
   let heroDone = false, shown = 0; heroPool = [];
   const jobs = [];
   for (const a of spaceAddons()) for (const cat of (a.manifest.catalogs||[])) {
@@ -204,6 +206,7 @@ async function renderHome(query = $('#q').value.trim(), target){
     : (tabs && view.genre) ? 'No catalogs offer this category here.'
     : (tabs && view.tab === 'new') ? 'None of your addons have a "new releases" catalog for this space.'
     : tabs ? 'No catalogs of this kind in this space.' : 'Your installed addons have no browsable catalogs.';
+  if (!target && !query) { homeLoad = Promise.allSettled([...jobs, pP].filter(Boolean)); if (document.body.classList.contains('tv')) homeLoad.then(() => { if (tok === homeTok) homePrep(); }); }   // the TV gets every row ready
   if (!jobs.length) { if (!personal) box.append(h('div', {class:'empty'}, none)); }
   else if (!hideCats) Promise.all(jobs).then(() => { if (tok===homeTok && !shown && !box.querySelector('.spin')) box.append(h('div',{class:'empty'}, query ? 'No results.' : none)); });
 }
