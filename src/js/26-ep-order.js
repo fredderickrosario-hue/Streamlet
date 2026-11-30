@@ -5,13 +5,17 @@
    and moves your watched marks across. */
 const eoPrefs = () => mapGet('streamlet.eporder');
 const eoOn = id => eoPrefs()[id] === 'tmdb';
-const eoMem = new Map();
+const eoMem = new Map(), eoWait = new Map();
 async function eoVideos(id){                                              // TMDB's episode list for a show, kept 3 days
-  const k = 'streamlet.eotm2.' + id, hit = eoMem.get(id) || lsGet(k, null);
+  const k = 'streamlet.eotm3.' + id, hit = eoMem.get(id) || lsGet(k, null);
   if (hit && Date.now() - hit.t < 3 * 864e5 && Array.isArray(hit.v)) { eoMem.set(id, hit); return hit.v; }
-  const r = await tmMeta('series', id), v = (r.meta.videos || []).filter(x => x.season >= 0);
-  const rec = {t:Date.now(), v}; eoMem.set(id, rec); try { lsSet(k, rec); } catch {}
-  return v;
+  if (eoWait.has(id)) return eoWait.get(id);                              // already on its way: one request, not one per caller
+  const p = (async () => {
+    const r = await tmMeta('series', id), v = (r.meta.videos || []).filter(x => x.season >= 0);
+    const rec = {t:Date.now(), v}; eoMem.set(id, rec); try { lsSet(k, rec); } catch {}
+    return v;
+  })().finally(() => eoWait.delete(id));
+  eoWait.set(id, p); return p;
 }
 /* every series page fetched from an addon passes through here: with TMDB order on, its episodes are swapped */
 async function eoApply(url, j){

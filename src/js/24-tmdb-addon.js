@@ -442,7 +442,7 @@ async function tmMeta(type, id){
    Stream addons go by IMDb, so each TMDB episode is matched to its IMDb one by air date (and title when a day has several);
    the stream lookup then asks for that one (sid). parts: one TMDB episode that IMDb splits in two. */
 async function tmEpMap(imdb, videos){
-  const cm = (((await getJSON(`https://v3-cinemeta.strem.io/meta/series/${imdb}.json`)) || {}).meta || {}).videos || [];
+  const cm = (((await getJSON0(`https://v3-cinemeta.strem.io/meta/series/${imdb}.json`)) || {}).meta || {}).videos || [];   // raw IMDb list (getJSON would swap it for TMDB's order)
   const real = cm.filter(x => (x.season ?? 0) > 0 && x.episode && x.released);
   if (!real.length) return;
   const day = x => Date.parse(String(x || '').slice(0, 10)), nm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
@@ -491,7 +491,7 @@ async function tmRoute(url){
     const parts0 = path.split('/'), j0 = await tmCatalog(fl, decodeURIComponent(parts0[1]), decodeURIComponent(parts0[2]), Object.fromEntries(new URLSearchParams(parts0[3] || '')));
     tmMineMem.set(mk, {t:Date.now(), j:j0}); return j0;
   }
-  const ck = url.replace(/^tmdb:\/\//, 'https://tmdb.streamlet.invalid/');      // the device cache only takes web addresses
+  const ck = url.replace(/^tmdb:\/\//, 'https://tmdb.streamlet.invalid/v2/');   // the device cache only takes web addresses (v2: episodes carry their IMDb match)
   const hit = await dataGet(ck); if (hit && hit.age < dFresh(ck)) return hit.json;
   const parts = path.split('/').map((x, i) => i < 3 ? decodeURIComponent(x) : x);   // the extras stay encoded: a genre can hold '&'
   let j;
