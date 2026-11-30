@@ -218,14 +218,14 @@ function renderProfiles(){
 let psT = 0, psFor = null, psList = [], psI = 0, psTrend = null;
 function pshowEl(){ return h('div', {class:'pshow', 'aria-hidden':'true'}, h('div', {class:'psbg'}), h('div', {class:'psin'})); }
 function psPics(pr){
-  const tall = !document.body.classList.contains('tv'), out = [], seen = new Set(), add = (e, tag) => { const id = e.itemId || e.id, bg = tall ? (e.poster || e.background) : e.background; if (!bg || !id || seen.has(id)) return; seen.add(id); out.push({name:e.name || '', bg, tag, tall:tall && !!e.poster}); };   // phone (portrait): the poster
+  const tall = !document.body.classList.contains('tv'), out = [], seen = new Set(), add = (e, tag) => { const id = e.itemId || e.id, bg = tall ? (e.poster || e.background) : e.background; if (!bg || !id || seen.has(id)) return; seen.add(id); out.push({name:e.name || '', bg, tag, tall:tall && !!e.poster, id, type:e.type}); };   // phone (portrait): the poster
   for (const e of (plsGet(pr.id, 'history', []) || []).filter(x => !x.upnext)) add(e, 'Continue watching');
   for (const e of plsGet(pr.id, 'watchlist', []) || []) add(e, 'On your list');
   return out.slice(0, 10);
 }
 async function psTrending(){
   if (psTrend) return psTrend; const key = lsGet('streamlet.tmdb', ''); if (!key) return [];
-  try { const r = await tmdbGet('/trending/all/week', key); const tall = !document.body.classList.contains('tv'); psTrend = (r.results || []).filter(x => tall ? x.poster_path : x.backdrop_path).slice(0, 10).map(x => ({name:x.title || x.name || '', bg:tall ? 'https://image.tmdb.org/t/p/w780' + x.poster_path : 'https://image.tmdb.org/t/p/w1280' + x.backdrop_path, tag:'Trending this week', tall})); } catch { psTrend = []; }
+  try { const r = await tmdbGet('/trending/all/week', key); const tall = !document.body.classList.contains('tv'); psTrend = (r.results || []).filter(x => tall ? x.poster_path : x.backdrop_path).slice(0, 10).map(x => ({name:x.title || x.name || '', bg:tall ? 'https://image.tmdb.org/t/p/w780' + x.poster_path : 'https://image.tmdb.org/t/p/w1280' + x.backdrop_path, tag:'Trending this week', tall, id:'tmdb:' + x.id, type:x.media_type === 'movie' ? 'movie' : 'series'})); } catch { psTrend = []; }
   return psTrend;
 }
 function pshowFor(pr){
@@ -236,6 +236,7 @@ function pshowFor(pr){
     if (list.length < 3 && !pr.kids) list = [...list, ...(await psTrending())].slice(0, 10);
     if (psFor !== pr.id) return;
     psList = list; psI = 0; psShow();
+    if (typeof artFor === 'function') list.forEach(it => artFor({id:it.id, type:it.type}).catch(() => {}));   // their title logos, ready for their turn
   }, 160);
 }
 function psShow(){
@@ -249,7 +250,12 @@ function psShow(){
     if (bg.lastChild !== img) { img.remove(); return; }
     requestAnimationFrame(() => { img.classList.add('on'); for (const o of [...bg.children]) if (o !== img) o.classList.remove('on'); });
     setTimeout(() => { for (const o of [...bg.children]) if (o !== img && !o.classList.contains('on')) o.remove(); }, 1200);
-    tin.replaceChildren(h('div', {class:'pstag'}, it.tag), it.tall ? null : h('div', {class:'psname'}, it.name));   // a poster already shows its title
+    const name = () => h('div', {class:'psname'}, it.name), a = typeof artKnown === 'function' ? artKnown({id:it.id}) : null;
+    tin.replaceChildren(h('div', {class:'pstag'}, it.tag), it.tall ? null : a && a.lg   // the title logo when TMDB has one, the name otherwise (a poster already shows its title)
+      ? h('img', {class:'pslogo', src:a.lg, alt:it.name, onerror:e => e.target.replaceWith(name())}) : name());
+    if (!it.tall && (!a || a.v !== 2) && typeof artFor === 'function') artFor({id:it.id, type:it.type}).then(x => {   // not looked up yet: swap the name for the logo when it arrives
+      if (x && x.lg && psList[psI % psList.length] === it && tin.isConnected) { const n = tin.querySelector('.psname'); if (n) n.replaceWith(h('img', {class:'pslogo', src:x.lg, alt:it.name, onerror:e => e.target.replaceWith(name())})); }
+    }).catch(() => {});
   };
   img.onerror = () => img.remove();
   img.src = it.bg; bg.append(img);

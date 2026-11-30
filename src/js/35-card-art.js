@@ -9,20 +9,21 @@ const artSave = () => { clearTimeout(artSaveT); artSaveT = setTimeout(() => {
 const artBusy = new Map();
 function artFor(meta){
   const id = String(meta.itemId || meta.id || ''); if (!id || typeof tmKey !== 'function' || !tmKey()) return Promise.resolve(null);
-  const hit = artMem()[id]; if (hit && Date.now() - hit.t < 30 * 864e5) return Promise.resolve(hit);
+  const hit = artMem()[id]; if (hit && hit.v === 2 && Date.now() - hit.t < 30 * 864e5) return Promise.resolve(hit);
   if (artBusy.has(id)) return artBusy.get(id);
   const p = (async () => {
     let ref = null;
     if (/^tt\d+$/.test(id)) ref = await tmIdOf(id);
     else { const m = /^tmdb:(\d+)/.exec(id); if (m) ref = {k:(meta.type === 'movie' ? 'movie' : 'tv'), id:m[1]}; }
-    if (!ref) { artMem()[id] = {t:Date.now()}; artSave(); return artMem()[id]; }
+    if (!ref) { artMem()[id] = {t:Date.now(), v:2}; artSave(); return artMem()[id]; }
     const l2 = String(metaLang() || navigator.language || 'en').slice(0, 2).toLowerCase();
     let r; try { r = await tmLimit(() => tmdbGet(`/${ref.k}/${ref.id}/images?include_image_language=${l2},en,null`, tmKey())); } catch { return null; }
     const rank = x => (x.iso_639_1 === l2 ? 2 : 1) * 100 + (x.vote_average || 0);
     const titled = (r.backdrops || []).filter(b => b.iso_639_1 === l2 || b.iso_639_1 === 'en').sort((a, b) => rank(b) - rank(a))[0];
     const logo = (r.logos || []).filter(b => b.iso_639_1 === l2 || b.iso_639_1 === 'en').sort((a, b) => rank(b) - rank(a))[0];
     const clean = (r.backdrops || []).filter(b => !b.iso_639_1).sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0))[0];
-    const out = {t:Date.now()};
+    const out = {t:Date.now(), v:2};
+    if (logo) out.lg = TM_IMG + 'w500' + logo.file_path;                // the title logo on its own (profile picker slideshow)
     if (titled) out.u = TM_IMG + 'w780' + titled.file_path;
     else if (logo) { out.l = TM_IMG + 'w300' + logo.file_path; if (clean) out.u = TM_IMG + 'w780' + clean.file_path; }
     artMem()[id] = out; artSave(); return out;

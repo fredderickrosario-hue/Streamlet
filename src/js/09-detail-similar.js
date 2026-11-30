@@ -198,11 +198,11 @@ function similarPane(pane, a, type, meta){
 function episodeBase(addon, type, meta, v, sorted){
   const i = sorted.indexOf(v), nx = sorted[i + 1];
   return {info:{item:{id:meta.id, type, name:meta.name, poster:meta.poster, background:meta.background}, addonId:addon.uid},
-    alt: meta.imdb_id ? [`${meta.imdb_id}:${v.season ?? 1}:${v.episode}`] : [],
-    ep:{season:v.season ?? 1, episode:v.episode, title:v.title || v.name},
-    next: nx ? {id:nx.id, season:nx.season ?? 1, episode:nx.episode, title:nx.title || nx.name} : null,
-    rest: sorted.slice(i + 2, i + 6).map(x => ({id:x.id, season:x.season ?? 1, episode:x.episode, title:x.title || x.name})),
-    eps: sorted.map(x => ({id:x.id, season:x.season ?? 1, episode:x.episode, title:x.title || x.name, thumb:x.thumbnail || ''}))};
+    alt: v.sid ? [] : meta.imdb_id ? [`${meta.imdb_id}:${v.season ?? 1}:${v.episode}`] : [], sid:v.sid,
+    ep:{season:v.season ?? 1, episode:v.episode, title:v.title || v.name, runtime:v.runtime, parts:v.parts, sid:v.sid},
+    next: nx ? {id:nx.id, season:nx.season ?? 1, episode:nx.episode, title:nx.title || nx.name, runtime:nx.runtime, parts:nx.parts, sid:nx.sid} : null,
+    rest: sorted.slice(i + 2, i + 6).map(x => ({id:x.id, season:x.season ?? 1, episode:x.episode, title:x.title || x.name, runtime:x.runtime, parts:x.parts, sid:x.sid})),
+    eps: sorted.map(x => ({id:x.id, season:x.season ?? 1, episode:x.episode, title:x.title || x.name, thumb:x.thumbnail || '', runtime:x.runtime, parts:x.parts, sid:x.sid}))};
 }
 let playSync = null;
 function hintEl(){ const e = h('div', {class:'dhint', 'aria-hidden':'true'}); e.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>'; return e; }
@@ -424,7 +424,7 @@ async function openDetail(addon, type, item, opts = {}){
       let sbtn = null;
       const draw = () => {
         const inSeason = sorted.filter(v => (v.season ?? 1) === curSeason), allSeen = inSeason.length && inSeason.every(v => epDone(meta.id, v.season ?? 1, v.episode));
-        srow.replaceChildren(...seasons.map(sn => h('button', {class:'chip' + (sn === curSeason ? ' on' : ''), type:'button', onclick:() => { curSeason = sn; draw(); if (srow.className === 'scol') { const f = srow.querySelector('.on'); if (f) f.focus({preventScroll:true}); list.scrollTop = 0; } }}, sn === 0 ? 'Specials' : 'Season ' + sn)),
+        srow.replaceChildren(...seasons.map(sn => h('button', {class:'chip' + (sn === curSeason ? ' on' : ''), type:'button', onclick:() => { curSeason = sn; draw(); if (srow.className === 'scol') { const f = list._cur || srow.querySelector('.on'); if (f) f.focus({preventScroll:true}); } }}, sn === 0 ? 'Specials' : 'Season ' + sn)),
           );
         const mk = profile ? h('button', {class:'btn ghost sm smark', type:'button', title:allSeen ? 'Mark this season as unwatched' : 'Mark this season as watched', onclick:() => { epMark(meta.id, inSeason, !allSeen); toast(allSeen ? 'Season marked as unwatched' : 'Season marked as watched'); draw(); }}) : null;
         if (mk) { mk.innerHTML = EYE_SVG + `<span>${allSeen ? 'Mark unwatched' : 'Mark watched'}</span>`; mk.classList.toggle('on', !!allSeen); mk.setAttribute('aria-label', mk.title); }
@@ -438,6 +438,7 @@ async function openDetail(addon, type, item, opts = {}){
           return epCard(addon, type, meta, v, sorted, soon, th, hist);
         }));
         epPref(list, meta.id);
+        if (list.className === 'evlist') { list._cur = null; epCar(list, list.querySelector('.ep[data-pref]') || list.querySelector('.ep')); }   // TV: the list opens on the next episode to watch
       };
       const phone = !document.body.classList.contains('tv');
       if (phone) {                                                        // phone: a list of episodes under Episodes / More like this tabs, seasons in a drop-down
@@ -582,15 +583,33 @@ function rankStreams(all, itemId){                                    // best fi
   return (good.length ? good : ok).map((x, i) => [x, key(x), i]).sort((a, b) => { for (let k = 0; k < a[1].length; k++) if (a[1][k] !== b[1][k]) return a[1][k] - b[1][k]; return a[2] - b[2]; }).map(x => x[0]);
 }
 /* asks every stream addon; waits up to 4 s for the slow ones once something has arrived */
+/* episodes: drop sources that are plainly another episode (S06E07 when you asked for E08) or a double file when the
+   episode is a single one (S06E04-E05). Numbers are the ones the stream addons use (IMDb, sid). Nothing left: keep them all. */
+function epClean(list, sid, parts){
+  const m = /:(\d+):(\d+)$/.exec(String(sid || '')); if (!m || !list || !list.length) return list;
+  const S = +m[1], E = +m[2], E2 = E + Math.max(1, parts || 1) - 1;
+  const ok = list.filter(st => {
+    const bh = st.behaviorHints || {}, t = [bh.filename, st.title, st.description, st.name].filter(Boolean).join('\n');
+    const r = /\bS(\d{1,2})[ ._]?E(\d{1,3})((?:[ ._]?-[ ._]?E?|E)(\d{1,3})(?![\dp]))?/i.exec(t);
+    if (!r) return true;                                                    // no episode number in the name: can't tell, keep it
+    const s1 = +r[1], e1 = +r[2], e2 = r[4] ? +r[4] : e1;
+    if (s1 !== S) return false;
+    if (E < e1 || E > e2) return false;                                     // another episode
+    if (e2 > e1 && (e1 !== E || e2 !== E2)) return false;                   // a double file for a single episode
+    return true;
+  });
+  return ok.length ? ok : list;
+}
+const streamIds = (id, base) => base && base.sid ? [base.sid] : [id, ...((base && base.alt) || [])];
 async function collectStreams(type, id, base, soft = 4000){
-  const cands = [id, ...(base.alt || [])];
+  const cands = streamIds(id, base);
   const srcs = streamPool().map(a => ({a, sid:cands.find(c => supports(a, 'stream', type, c))})).filter(x => x.sid);
   if (!srcs.length) return null;
   const out = [];
   const jobs = Promise.all(srcs.map(async ({a, sid}) => { try { const r = await getJSON(`${a.base}/stream/${type}/${enc(sid)}.json`); out.push(...(r.streams || [])); } catch {} }));
   await Promise.race([jobs, new Promise(r => setTimeout(r, soft))]);
   if (!out.length) await jobs;
-  return out;
+  return base && base.ep ? epClean(out, base.sid || cands[0], base.ep.parts) : out;
 }
 async function autoPlay(type, id, title, base){
   showLoading(title);
@@ -648,7 +667,7 @@ function manualSources(box, load){
 async function loadStreams(type, id, box, title, base = {}){
   const chipsEl = h('div', {class:'sfilter'}), listEl = h('div', {class:'slist'});
   box.replaceChildren(h('div', {class:'dsec', style:'margin-top:8px'}, h('h4', null, 'Streams')), chipsEl, listEl);
-  const cands = [id, ...(base.alt || [])];
+  const cands = streamIds(id, base);
   const srcs = streamPool().map(a => ({a, sid:cands.find(c => supports(a, 'stream', type, c))})).filter(x => x.sid);
   if (!srcs.length) { listEl.append(h('p', {class:'spin'}, noStreamsMsg(type, cands))); return; }
   const groups = srcs.map(x => ({...x, ss:null, err:''}));
@@ -673,7 +692,7 @@ async function loadStreams(type, id, box, title, base = {}){
   await Promise.all(groups.map(async g => {
     try {
       const r = await getJSON(`${g.a.base}/stream/${type}/${enc(g.sid)}.json`);
-      g.ss = orderStreams(sortByLang(r.streams || []), base.info && base.info.item.id);
+      g.ss = orderStreams(sortByLang(base.ep ? epClean(r.streams || [], base.sid || g.sid, base.ep.parts) : (r.streams || [])), base.info && base.info.item.id);
     } catch (e) { g.err = e.message || 'failed'; }
     draw();
   }));

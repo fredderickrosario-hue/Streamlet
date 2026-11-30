@@ -298,7 +298,8 @@ async function playNative(s, title, ctx){
     const epLine = ctx && ctx.ep ? `S${ctx.ep.season ?? 1}:E${ctx.ep.episode ?? ''}` + (ctx.ep.title ? ' · ' + ctx.ep.title : '') : '';
     const itemId = ctx && ctx.info && ctx.info.item.id, nextTitle = ctx && ctx.next ? `S${ctx.next.season ?? 1}:E${ctx.next.episode ?? ''}` + (ctx.next.title ? ' · ' + ctx.next.title : '') : '';
     const alts = autoPickOn() ? ((ctx && ctx._list) || []).filter(x => x && x !== s && x.url && !isBadStream(x) && !/\.m3u8/i.test(x.url)).slice(0, 4) : [];   // automatic pick: the player moves to these by itself if this one keeps failing
-    const r = await N.play({nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null});
+    const expectMs = ctx && ctx.ep && !qc ? (parseInt(ctx.ep.runtime, 10) || 0) * 60000 : 0;   // the episode's length: the player moves on from a file far longer or shorter (another / a double episode)
+    const r = await N.play({expectMs, nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null});
     const used = r && r.alt >= 0 && alts[r.alt] ? alts[r.alt] : s;      // the player may have moved to a backup source by itself
     if (r && r.alt >= 0) { badStreams.add(s); badSet(s); for (let k = 0; k < r.alt; k++) { badStreams.add(alts[k]); badSet(alts[k]); } }
     if (r && r.failed) {
@@ -332,16 +333,16 @@ function playEpisodeOf(ctx, season, episode, prev){
 /* plays an episode from the same kind of source as the previous one when one exists */
 async function playEpisode(ctx, nx, prev, rest, next){
   const imdb = ctx.alt && ctx.alt[0] ? String(ctx.alt[0]).split(':')[0] : null;
-  const alt = imdb ? [`${imdb}:${nx.season}:${nx.episode}`] : [], cands = [nx.id, ...alt];
+  const alt = nx.sid ? [] : imdb ? [`${imdb}:${nx.season}:${nx.episode}`] : [], cands = nx.sid ? [nx.sid] : [nx.id, ...alt];
   const srcs = streamPool().map(a => ({a, sid:cands.find(c => supports(a, 'stream', ctx.type, c))})).filter(x => x.sid);
   toast('Loading ' + (nx.title ? nx.title : 'episode ' + nx.episode) + '…');
   let all = [];
   await Promise.all(srcs.map(async ({a, sid}) => { try { const r = await withTimeout(getJSON(`${a.base}/stream/${ctx.type}/${enc(sid)}.json`), 12000); all.push(...(r.streams || []).filter(x => x && x.url)); } catch {} }));
   const sig = sigOf(prev), sid = ctx.info.item.id;
-  all = rankStreams(sortByLang(all), sid);                                  // your source first: the same release, or the same kind (group, quality, addon)
+  all = rankStreams(sortByLang(epClean(all, nx.sid || cands[0], nx.parts)), sid);                                  // your source first: the same release, or the same kind (group, quality, addon)
   const st = all.find(x => !isBadStream(x) && sigOf(x) === sig) || all.find(x => !isBadStream(x));
   if (!st) { toast('No sources found for that episode.'); return; }
-  return playNative(st, ctx.info.item.name, {type:ctx.type, id:nx.id, info:ctx.info, alt, eps:ctx.eps, ep:{season:nx.season, episode:nx.episode, title:nx.title}, next:next || null, rest:rest || [], _list:all});
+  return playNative(st, ctx.info.item.name, {type:ctx.type, id:nx.id, info:ctx.info, alt, eps:ctx.eps, sid:nx.sid, ep:{season:nx.season, episode:nx.episode, title:nx.title, runtime:nx.runtime, parts:nx.parts, sid:nx.sid}, next:next || null, rest:rest || [], _list:all});
 }
 function saveProgress(force){ const v = $('#vid'); recordProgress(pl.ctx, pl.stream, v.currentTime, v.duration, force); }
 let lastRec = {k:'', t:0};

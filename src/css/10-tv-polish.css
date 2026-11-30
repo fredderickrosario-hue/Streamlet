@@ -150,3 +150,4 @@ body.tv .deorder .eohint{font-size:16px}
 body.tv .ghid{display:none !important}
 body.tv .gin{animation:rIn .18s cubic-bezier(.2,.7,.2,1)}
 body.tv .gin.go-u{animation-name:rInU}
+body.tv #detail .gin{animation:none}                                    /* the show page's grids (with their fade) flashed while sliding: no slide there */

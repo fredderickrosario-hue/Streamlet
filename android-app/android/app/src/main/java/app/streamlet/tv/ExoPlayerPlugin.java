@@ -365,6 +365,7 @@ public class ExoPlayerPlugin extends Plugin {
         i.putExtra("subDelay", call.getData().optLong("subDelay", 0L));
         i.putExtra("autoPick", call.getBoolean("autoPick", false));
         i.putExtra("alts", call.getString("alts", "[]"));
+        i.putExtra("expectMs", call.getData().optLong("expectMs", 0L));   // the episode's length, to spot a wrong file
         i.putExtra("wnProfile", call.getString("wnProfile", ""));
         i.putExtra("wnItem", call.getString("wnItem", ""));
         i.putExtra("wnKind", call.getString("wnKind", "movie"));

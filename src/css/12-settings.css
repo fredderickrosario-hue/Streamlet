@@ -301,3 +301,4 @@ body:not(.tv) #profiles.pwshow .pgrid{flex-wrap:wrap;max-width:100%;padding:0 8p
 body:not(.tv) #profiles.pwshow .pstag{display:inline-block;padding:5px 10px;border-radius:8px;background:rgba(7,7,12,.6)}
 /* phone: the poster fills the top of the screen (zoomed in), fading into the page */
 body:not(.tv) #profiles.pwshow .psbg{top:0;height:76%}
+#profiles .pslogo{display:block;margin-top:10px;max-width:min(36vw,520px);max-height:calc(var(--vh,1vh) * 15);object-fit:contain;object-position:left bottom;filter:drop-shadow(0 4px 18px rgba(0,0,0,.7))}

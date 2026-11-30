@@ -107,7 +107,9 @@ document.addEventListener('keydown', e => {
   const act = keyAct(e), el = document.activeElement;
   const typing = el && ((el.tagName === 'INPUT' && !el.readOnly && !/^(checkbox|radio|button|range|submit)$/.test(el.type)) || (el.tagName === 'TEXTAREA' && !el.readOnly));
   if (!remoteMode && (e.key.startsWith('Arrow') || e.key === 'Enter')) { remoteMode = true; document.body.classList.add('remote'); }
-  if ((e.key === 'Enter' || e.keyCode === 23) && !typing && !e.repeat && remoteMode) sfx.select();
+  const isOk = e.key === 'Enter' || e.keyCode === 23, okRep = isOk && (e.repeat || window.__okDown);   // the remote doesn't flag a held OK as a repeat: remember it's down
+  if (isOk) window.__okDown = true;
+  if (isOk && !typing && !okRep && remoteMode) sfx.select();
   if (act === 'back' && !typing && remoteMode) sfx.back();
   if (!$('#exitDlg').hidden && act === 'back') { e.preventDefault(); $('#exStay').click(); return; }
   if (!$('#player').hidden && $('#ppanel').hidden && $('#exitDlg').hidden && playerKey(e, act)) return;
@@ -117,11 +119,12 @@ document.addEventListener('keydown', e => {
   }
   const holdFn = el && (el._holdFn || (el._entry && (() => openMenu(el._entry, el._ctx))));
   if (holdFn && act === 'info') { e.preventDefault(); holdFn(); return; }
-  if (holdFn && (e.key === 'Enter' || e.keyCode === 23)) {
+  if (holdFn && isOk) {
     e.preventDefault();
-    if (!e.repeat && !okHold) okHold = {el, fired:false, t:setTimeout(() => { if (okHold) { okHold.fired = true; holdFn(); } }, 480)};
+    if (!okRep && !okHold) okHold = {el, fired:false, t:setTimeout(() => { if (okHold) { okHold.fired = true; holdFn(); } }, 480)};
     return;
   }
+  if (okRep && !typing) { e.preventDefault(); return; }                        // OK held down: one press, not a burst of clicks
   if (!typing && !$('#search').hidden && document.body.classList.contains('tv')) {
     if (e.key === 'Backspace') { e.preventDefault(); sBack(); return; }
     if (/^[a-z0-9 ]$/i.test(e.key)) { e.preventDefault(); sType(e.key.toLowerCase()); return; }
@@ -137,6 +140,8 @@ document.addEventListener('keydown', e => {
     const before = document.activeElement; moveFocus(e.key.slice(5).toLowerCase(), held); if (document.activeElement !== before) sfx.tick(held);
   }
 }, true);
+window.addEventListener('keyup', e => { if (e.key === 'Enter' || e.keyCode === 23) window.__okDown = false; }, true);   // on window: runs before the hold handler can stop the event
+window.addEventListener('blur', () => { window.__okDown = false; });
 
 /* custom controls (TV layout) */
 const fmtClock = t => { t = Math.max(0, Math.round(t || 0)); const h_ = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60; return (h_ ? h_ + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0'); };

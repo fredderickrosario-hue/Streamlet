@@ -415,7 +415,7 @@ function epStep(cur, dir, rep){
   if (!document.body.classList.contains('tv') || !cur || !cur.closest) return false;
   const list = cur.closest('#detail .evlist'), ep = cur.closest('.ep'); if (!list || !ep) return false;
   const items = [...list.querySelectorAll(':scope > .ep')], t = items[items.indexOf(ep) + (dir === 'down' ? 1 : -1)];
-  if (!t) return false;                                                   // first / last episode: the usual way out (Up goes to the tabs)
+  if (!t) return true;                                                    // first / last episode: stay (the way out is Left, to the seasons)
   epCar(list, t, dir); navGo(t, dir, rep, true, null);
   return true;
 }

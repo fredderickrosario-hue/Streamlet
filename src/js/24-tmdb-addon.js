@@ -433,9 +433,40 @@ async function tmMeta(type, id){
         videos.push({id:`${mid}:${n}:${e.episode_number}`, season:n, episode:e.episode_number, title:e.name || `Episode ${e.episode_number}`, name:e.name,
           released:e.air_date ? e.air_date + 'T05:00:00.000Z' : undefined, thumbnail:e.still_path ? TM_IMG + 'w500' + e.still_path : undefined, overview:e.overview || '', description:e.overview || '', runtime:e.runtime ? e.runtime + ' min' : undefined});
     }
+    if (imdb) { try { await tmEpMap(imdb, videos); } catch {} }      // which IMDb episode each one is, for the stream addons
     meta.videos = videos;
   }
   return {meta};
+}
+/* TMDB and IMDb sometimes number a show's episodes differently (a double episode split in two on one side, merged on the other).
+   Stream addons go by IMDb, so each TMDB episode is matched to its IMDb one by air date (and title when a day has several);
+   the stream lookup then asks for that one (sid). parts: one TMDB episode that IMDb splits in two. */
+async function tmEpMap(imdb, videos){
+  const cm = (((await getJSON(`https://v3-cinemeta.strem.io/meta/series/${imdb}.json`)) || {}).meta || {}).videos || [];
+  const real = cm.filter(x => (x.season ?? 0) > 0 && x.episode && x.released);
+  if (!real.length) return;
+  const day = x => Date.parse(String(x || '').slice(0, 10)), nm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const tmDay = new Map(); for (const v of videos) if (v.season > 0 && v.released) { const k = String(v.released).slice(0, 10); tmDay.set(k, [...(tmDay.get(k) || []), v]); }
+  for (const v of videos) {
+    if (!(v.season > 0) || !v.released) continue;
+    const d = day(v.released); if (isNaN(d)) continue;
+    let c = real.filter(x => Math.abs(day(x.released) - d) <= 864e5).sort((a, b) => a.season - b.season || a.episode - b.episode);
+    let parts = 1;
+    if (c.length > 1) {
+      const t = c.filter(x => nm(x.name || x.title) === nm(v.title));
+      if (t.length) c = t;
+      else {
+        const same = tmDay.get(String(v.released).slice(0, 10)) || [v], at = same.indexOf(v);
+        if (same.length >= c.length) c = [c[Math.min(at, c.length - 1)]];      // the same night split the same way on both sides
+        else if (same.length === 1) parts = c.length;                            // TMDB merged what IMDb splits
+        else c = [c[Math.min(at, c.length - 1)]];
+      }
+    }
+    if (!c.length) { const t = nm(v.title); if (t.length > 3) c = real.filter(x => nm(x.name || x.title) === t); }
+    if (!c.length) continue;
+    const pick = c[0];
+    if (pick.season !== v.season || pick.episode !== v.episode || parts > 1) { v.sid = `${imdb}:${pick.season}:${pick.episode}`; if (parts > 1) v.parts = parts; }
+  }
 }
 const tmMineMem = new Map();
 async function tmRoute(url){

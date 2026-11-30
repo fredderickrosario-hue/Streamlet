@@ -150,6 +150,7 @@ public class PlayerActivity extends Activity {
     private String nextTitle = "";
     private boolean isEpisode = false, nextOn = false, skipDone = false, overDone = false, delayInit = false;
     private long startMsIn = 0;
+    private long expectMs = 0; private boolean lenChecked = false;      // the episode's length from the database: a file far off is another / a double episode
     private boolean resumeChecked = false;
     private TextView overChip, nextCount, segBtn;
     private long[] segIntro, segRecap, segOutro;
@@ -308,6 +309,7 @@ public class PlayerActivity extends Activity {
         phone = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_TYPE_MASK) != android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
         subDelayMs = in.getLongExtra("subDelay", 0L);
         startMsIn = in.getLongExtra("startMs", 0L);
+        expectMs = in.getLongExtra("expectMs", 0L);
         String ac = in.getStringExtra("accent");
         try { if (ac != null && !ac.isEmpty()) accent = Color.parseColor(ac); } catch (Exception ignored) { }
         optHw = in.getBooleanExtra("hw", true); optFps = in.getBooleanExtra("fps", true); optTunnel = in.getBooleanExtra("tunnel", false);
@@ -365,6 +367,14 @@ public class PlayerActivity extends Activity {
             @Override
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) onEnded();
+                if (state == Player.STATE_READY && !lenChecked && expectMs > 0 && player.getDuration() != C.TIME_UNSET && player.getDuration() > 0) {
+                    lenChecked = true;                                               // a file far longer or shorter than the episode: another one (or a double) - next source
+                    long d = player.getDuration(); double r = (double) d / expectMs;
+                    if ((r > 1.6 || r < 0.55) && altAt + 1 < alts.length()) {
+                        AppLog.add("LENGTH", "file is " + d / 60000 + " min, the episode " + expectMs / 60000 + " min: trying the next source");
+                        lastHttp = 410; retries = 99; handler.post(() -> recover(true, "wrong length"));   // no retrying the same file
+                    }
+                }
                 if (state == Player.STATE_READY && startPos < 0) startPos = player.getCurrentPosition();   // where this video started (a resume point counts as the start)
                 if (state == Player.STATE_READY && !resumeChecked) {                 // some files ignore the start position until they know their length: seek again once
                     resumeChecked = true;
@@ -625,7 +635,7 @@ public class PlayerActivity extends Activity {
     }
     private void reload(long pos, String newUrl) {
         if (reported || player == null || mediaItem == null) return;
-        if (newUrl != null) { streamUrl = newUrl; mediaItem = mediaItem.buildUpon().setUri(Uri.parse(newUrl)).build(); thumbsBroken = newUrl.toLowerCase(Locale.ROOT).contains(".m3u8"); thumbCache.evictAll(); startPos = -1; gridLevel = 0; gridNext = 0; gridDone = false; gridTried.clear(); if (fx != null) { try { fx.release(); } catch (Throwable ignored) { } fx = null; } handler.removeCallbacks(gridRun); }   // the reader restarts on the new source once it plays
+        if (newUrl != null) { lenChecked = false; streamUrl = newUrl; mediaItem = mediaItem.buildUpon().setUri(Uri.parse(newUrl)).build(); thumbsBroken = newUrl.toLowerCase(Locale.ROOT).contains(".m3u8"); thumbCache.evictAll(); startPos = -1; gridLevel = 0; gridNext = 0; gridDone = false; gridTried.clear(); if (fx != null) { try { fx.release(); } catch (Throwable ignored) { } fx = null; } handler.removeCallbacks(gridRun); }   // the reader restarts on the new source once it plays
         player.setMediaItem(mediaItem, pos);
         player.prepare();
         player.play();
