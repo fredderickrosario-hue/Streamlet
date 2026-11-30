@@ -229,6 +229,7 @@ function moveFocus(dir, rep){
   }
   /* Up / Down: the next line, same column */
   if (!inNav && epStep(cur, dir, rep)) return;
+  if (!inNav && gridStep(cur, dir, rep)) return;
   if (tv && !inNav && tvRowStep(cur, dir)) return;
   let N = lines[li + (dir === 'down' ? 1 : -1)];
   const cols = inNav ? [] : navZones(root, list).filter(z => z !== zone && !(zone && zone.matches('#search .skb, #search .sres') && z.matches('#search .skb, #search .sres')));
@@ -356,6 +357,47 @@ function tvRowStep(cur, dir){
   window.scrollTo(0, 0);
   return true;
 }
+/* TV grids (category pages, search, My List, More like this, cast) as carousels: the line of cards you're on sits at the
+   top of the grid, the lines above it are hidden, Left / Right stay free. Lines are measured once with everything shown. */
+const GRID_SEL = '.rgrid, #wlGrid, #detail .dtabtv .dsim, #detail .ddcast';
+function gridLines(g){
+  const key = g.children.length + '|' + (g.firstElementChild ? g.firstElementChild.className : '') + '|' + (g.lastElementChild ? g.lastElementChild.className : '');
+  if (g._gl && g._gk === key && g._gl.every(l => l.every(x => x.parentNode === g))) return g._gl;
+  const hid = [...g.querySelectorAll(':scope > .ghid')]; hid.forEach(x => x.classList.remove('ghid'));
+  const lines = []; let top = null;
+  for (const x of g.children) {
+    if (x.hidden || !x.getClientRects().length) continue;
+    const t = x.offsetTop; if (top === null || Math.abs(t - top) > 4) { lines.push([]); top = t; }
+    lines[lines.length - 1].push(x);
+  }
+  hid.forEach(x => x.classList.add('ghid'));
+  g._gl = lines; g._gk = key; return lines;
+}
+function gridFrom(g, T){
+  const lines = gridLines(g);
+  lines.forEach((ln, k) => ln.forEach(x => x.classList.toggle('ghid', k < T)));
+  g._from = T; if (g.scrollTop) g.scrollTop = 0;
+}
+const gridFoc = x => x && (x.matches(FOCUSABLE) ? x : x.querySelector(FOCUSABLE));
+function gridStep(cur, dir, rep){
+  if (!document.body.classList.contains('tv') || !cur || !cur.closest) return false;
+  const g = cur.closest(GRID_SEL); if (!g) return false;
+  const lines = gridLines(g), item = [...g.children].find(x => x.contains(cur)); if (!item) return false;
+  const L = lines.findIndex(l => l.includes(item)); if (L < 0) return false;
+  const col = lines[L].indexOf(item), d = dir === 'down' ? 1 : -1;
+  let T = L + d; while (lines[T] && !lines[T].some(gridFoc)) T += d;     // skip heading lines (My List > For you)
+  if (!lines[T]) { if (d < 0 && (g._from || 0) > 0) gridFrom(g, 0); return false; }   // first / last line: the usual way out
+  const row = lines[T].filter(gridFoc), t = gridFoc(row[Math.min(col, row.length - 1)]);
+  let from = T; while (from > 0 && !lines[from - 1].some(gridFoc)) from--;   // keep the heading just above it
+  gridFrom(g, from);
+  g.classList.toggle('go-u', d < 0); g.classList.remove('gin'); void g.offsetWidth; g.classList.add('gin');
+  navGo(t, dir, rep, true, null);
+  return true;
+}
+document.addEventListener('focusin', e => {                                  // focus went elsewhere on the page: show grids whole again
+  if (!document.body.classList.contains('tv') || !e.target.closest || e.target.closest('#nav')) return;
+  for (const g of document.querySelectorAll(GRID_SEL)) if ((g._from || 0) > 0 && !g.contains(e.target)) gridFrom(g, 0);
+});
 /* TV show page, Episodes tab: the episode list is a carousel too - the episode you're on sits at the top of the list,
    the next ones below it, the ones before are hidden; Up / Down swap them (a short slide), the list never scrolls */
 function epCar(list, item, dir){

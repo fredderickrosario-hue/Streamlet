@@ -146,3 +146,7 @@ body.tv.pgfix :is(#settings>.pad,#me>.pad,#wlGrid,#adBrowse,#adInstalled #list) 
 .deorder .eohint{margin:0 0 12px;color:var(--mut);font-size:14px;line-height:1.45;max-width:680px}
 body.tv .deorder .eohint{font-size:16px}
 .deorder .eochips{display:flex;gap:10px;flex-wrap:wrap;padding:4px 2px}
+/* TV grid carousels (gridStep in 12-tv-search-remote.js): lines above the one you're on are hidden */
+body.tv .ghid{display:none !important}
+body.tv .gin{animation:rIn .18s cubic-bezier(.2,.7,.2,1)}
+body.tv .gin.go-u{animation-name:rInU}
