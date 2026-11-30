@@ -16,7 +16,8 @@ async function openResume(e){
     if (v) base = episodeBase(a, e.itemType, meta, v, sorted);
   }
   const qcSaved = e.stream && (/^(TVA\+|Radio-Canada|ICI TOU\.TV)/.test(String(e.stream.name || '')) || /^qc:/.test(String(e.id || '')));   // Québec: fetch again, the saved link has no subtitles and expires
-  if (e.stream && e.stream.url && !e.upnext && !qcSaved) { await hideLoading(); await playStream(e.stream, e.name, {type:e.type, id:e.id, ...base}); backToEntry(a, e.itemType, item); return; }
+  const sm = /:(\d+):(\d+)$/.exec(String(base.sid || '')), wrongSaved = sm && e.stream && epFileOk(e.stream, +sm[1], +sm[2], +sm[2]) === false;   // the saved file is another episode (the old numbering): find the right one
+  if (e.stream && e.stream.url && !e.upnext && !qcSaved && !wrongSaved) { await hideLoading(); await playStream(e.stream, e.name, {type:e.type, id:e.id, ...base}); backToEntry(a, e.itemType, item); return; }
   if (!(await autoPlay(e.type, e.id, e.name, base))) openDetail(a, e.itemType, item, {resume:e}); else backToEntry(a, e.itemType, item);
 }
 const IC = {
@@ -585,19 +586,18 @@ function rankStreams(all, itemId){                                    // best fi
 /* asks every stream addon; waits up to 4 s for the slow ones once something has arrived */
 /* episodes: drop sources that are plainly another episode (S06E07 when you asked for E08) or a double file when the
    episode is a single one (S06E04-E05). Numbers are the ones the stream addons use (IMDb, sid). Nothing left: keep them all. */
+function epFileOk(st, S, E, E2){                                          // false: the file's name says it's another episode (or a double); null: can't tell
+  const bh = (st && st.behaviorHints) || {}, t = [bh.filename, st && st.title, st && st.description, st && st.name].filter(Boolean).join('\n');
+  const r = /\bS(\d{1,2})[ ._]?E(\d{1,3})((?:[ ._]?-[ ._]?E?|E)(\d{1,3})(?![\dp]))?/i.exec(t);
+  if (!r) return null;
+  const s1 = +r[1], e1 = +r[2], e2 = r[4] ? +r[4] : e1;
+  if (s1 !== S || E < e1 || E > e2) return false;
+  if (e2 > e1 && (e1 !== E || e2 !== E2)) return false;
+  return true;
+}
 function epClean(list, sid, parts){
   const m = /:(\d+):(\d+)$/.exec(String(sid || '')); if (!m || !list || !list.length || parts > 1) return list;   // a merged episode: file names can't tell, the player's length check does
-  const S = +m[1], E = +m[2], E2 = E + Math.max(1, parts || 1) - 1;
-  const ok = list.filter(st => {
-    const bh = st.behaviorHints || {}, t = [bh.filename, st.title, st.description, st.name].filter(Boolean).join('\n');
-    const r = /\bS(\d{1,2})[ ._]?E(\d{1,3})((?:[ ._]?-[ ._]?E?|E)(\d{1,3})(?![\dp]))?/i.exec(t);
-    if (!r) return true;                                                    // no episode number in the name: can't tell, keep it
-    const s1 = +r[1], e1 = +r[2], e2 = r[4] ? +r[4] : e1;
-    if (s1 !== S) return false;
-    if (E < e1 || E > e2) return false;                                     // another episode
-    if (e2 > e1 && (e1 !== E || e2 !== E2)) return false;                   // a double file for a single episode
-    return true;
-  });
+  const S = +m[1], E = +m[2], ok = list.filter(st => epFileOk(st, S, E, E) !== false);
   return ok.length ? ok : list;
 }
 const streamIds = (id, base) => base && base.sid ? [base.sid] : [id, ...((base && base.alt) || [])];

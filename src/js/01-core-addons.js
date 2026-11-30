@@ -75,7 +75,21 @@ async function dataPut(url, json){
 const warmC = new Map();                                                       // catalogs fetched ahead of time by warmSpace (used for 2 minutes)
 async function getJSON(url){                                            // a show's episodes may be swapped for TMDB's order (26-ep-order.js)
   const j = await getJSON0(url);
-  return /\/meta\/series\//.test(url) ? eoApply(url, j) : j;
+  return /\/meta\/series\//.test(url) ? sidApply(url, await eoApply(url, j)) : j;
+}
+/* any show's episode list (whatever addon it comes from): when its numbering isn't IMDb's, each episode learns which IMDb
+   episode it is (sid), so sources and subtitles - which go by IMDb - get the right one (24-tmdb-addon.js: tmEpMap) */
+async function sidApply(url, j){
+  try {
+    const m = j && j.meta, vids = m && Array.isArray(m.videos) ? m.videos : null;
+    if (!vids || !vids.length || /v3-cinemeta\.strem\.io/.test(url) || vids.some(v => v && v.sid)) return j;
+    const imdb = [m.imdb_id, m.id, vids[0] && vids[0].id].map(x => (/^(tt\d+)/.exec(String(x || '')) || [])[1]).find(Boolean);
+    if (!imdb) return j;
+    await withTimeout(tmEpMap(imdb, vids), 4000);
+    const n = vids.filter(v => v && v.sid).length;
+    if (n) { const k = 'epmap|' + imdb; if (!sidApply[k]) { sidApply[k] = 1; try { sysLog('EPMAP', `${m.name || imdb}: ${n} episodes numbered differently from IMDb, sources asked by IMDb's numbering`); } catch {} } }
+  } catch (e) { try { sysLog('EPMAP', `${(j && j.meta && j.meta.name) || url}: couldn't match the episodes with IMDb (${(e && e.message) || e})`); } catch {} }
+  return j;
 }
 async function getJSON0(url){
   const w = warmC.get(url); if (w && Date.now() - w.t < 120000) return w.j;

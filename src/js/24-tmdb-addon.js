@@ -443,31 +443,34 @@ async function tmMeta(type, id){
    the stream lookup then asks for that one (sid). parts: one TMDB episode that IMDb splits in two. */
 async function tmEpMap(imdb, videos){
   const cm = (((await getJSON0(`https://v3-cinemeta.strem.io/meta/series/${imdb}.json`)) || {}).meta || {}).videos || [];   // raw IMDb list (getJSON would swap it for TMDB's order)
-  const real = cm.filter(x => (x.season ?? 0) > 0 && x.episode && x.released);
+  const real = cm.filter(x => (x.season ?? 0) > 0 && x.episode);
   if (!real.length) return;
   const day = x => Date.parse(String(x || '').slice(0, 10)), nm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+  const ord = (a, b) => a.season - b.season || a.episode - b.episode;
+  const dated = new Set(real.map(x => String(x.released || '').slice(0, 10))).size > real.length / 3;   // Cinemeta's dates are real (not one placeholder for every episode)
   const tmDay = new Map(); for (const v of videos) if (v.season > 0 && v.released) { const k = String(v.released).slice(0, 10); tmDay.set(k, [...(tmDay.get(k) || []), v]); }
+  const near = (list, v) => { const same = list.filter(x => x.season === v.season); return same.length ? same : list; };   // the same title in another season: this season's first
   for (const v of videos) {
-    if (!(v.season > 0) || !v.released) continue;
-    const d = day(v.released); if (isNaN(d)) continue;
-    let c = real.filter(x => Math.abs(day(x.released) - d) <= 864e5).sort((a, b) => a.season - b.season || a.episode - b.episode);
-    let parts = 1;
-    if (c.length > 1) {
-      const t = c.filter(x => nm(x.name || x.title) === nm(v.title));
-      if (t.length) c = t;
-      else {
-        const same = tmDay.get(String(v.released).slice(0, 10)) || [v], at = same.indexOf(v);
-        if (same.length >= c.length) c = [c[Math.min(at, c.length - 1)]];      // the same night split the same way on both sides
-        else if (same.length === 1) parts = c.length;                            // TMDB merged what IMDb splits
-        else c = [c[Math.min(at, c.length - 1)]];
+    if (!v || !(v.season > 0) || !v.episode) continue;
+    const t = nm(v.title || v.name);
+    let c = [], parts = 1;
+    if (dated && v.released && !isNaN(day(v.released))) {
+      const d = day(v.released);
+      c = real.filter(x => x.released && Math.abs(day(x.released) - d) <= 864e5).sort(ord);
+      if (c.length > 1) {
+        const tt = c.filter(x => nm(x.name || x.title) === t);
+        if (tt.length) c = tt;
+        else {
+          const same = tmDay.get(String(v.released).slice(0, 10)) || [v], at = same.indexOf(v);
+          if (same.length >= c.length) c = [c[Math.min(at, c.length - 1)]];      // the same night split the same way on both sides
+          else if (same.length === 1) parts = c.length;                            // one episode here, IMDb splits it
+          else c = [c[Math.min(at, c.length - 1)]];
+        }
       }
     }
-    if (!c.length) {                                                       // no usable date (Cinemeta often has none): by title
-      const t = nm(v.title);
-      if (t.length > 3) {
-        c = real.filter(x => nm(x.name || x.title) === t);
-        if (!c.length) { c = real.filter(x => nm(x.name || x.title).startsWith(t) && /\(\s*\d\s*\)|\bpart\s*\d|\bpt\.?\s*\d/i.test(x.name || x.title || '')).sort((a, b) => a.season - b.season || a.episode - b.episode); if (c.length > 1) parts = c.length; }   // "Niagara" = "Niagara (1)" + "Niagara (2)"
-      }
+    if (!c.length && t.length > 3) {                                       // no usable date (Cinemeta often has none): by title
+      c = near(real.filter(x => nm(x.name || x.title) === t), v).sort(ord);
+      if (!c.length) { c = near(real.filter(x => nm(x.name || x.title).startsWith(t) && /\(\s*\d\s*\)|\bpart\s*\d|\bpt\.?\s*\d/i.test(x.name || x.title || '')), v).sort(ord); if (c.length > 1) parts = c.length; }   // "Niagara" = "Niagara (1)" + "Niagara (2)"
     }
     if (!c.length) continue;
     const pick = c[0];
