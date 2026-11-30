@@ -881,8 +881,7 @@ public class PlayerActivity extends Activity {
         iv.setColorFilter(Color.WHITE);
         iv.setAlpha(.6f);
         if (mirror) iv.setScaleX(-1f);
-        b.setBackground(accentBg(0x00000000, 0, true, 0x99));                  // focused: a soft accent circle behind the icon
-        b.setOnFocusChangeListener((v, f) -> { iv.animate().alpha(f ? 1f : .6f).setDuration(120).start(); v.animate().scaleX(f ? 1.12f : 1f).scaleY(f ? 1.12f : 1f).setDuration(120).start(); });
+        b.setOnFocusChangeListener((v, f) -> { iv.setColorFilter(f ? accent : Color.WHITE); iv.animate().alpha(f ? 1f : .6f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });   // focused: the icon itself turns the accent color
         b.addView(iv, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return b;
@@ -1016,8 +1015,7 @@ public class PlayerActivity extends Activity {
         playIcon.setImageResource(R.drawable.ic_p_pause);
         playIcon.setColorFilter(Color.WHITE);
         playIcon.setAlpha(big ? 1f : .7f);
-        play.setBackground(accentBg(0x00000000, 0, true, 0x99));
-        play.setOnFocusChangeListener((v, f) -> { if (!big) playIcon.animate().alpha(f ? 1f : .7f).setDuration(120).start(); v.animate().scaleX(f ? 1.12f : 1f).scaleY(f ? 1.12f : 1f).setDuration(120).start(); });
+        play.setOnFocusChangeListener((v, f) -> { playIcon.setColorFilter(f ? accent : Color.WHITE); if (!big) playIcon.animate().alpha(f ? 1f : .7f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });
         play.addView(playIcon, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
         playBtn = play;
         return play;
@@ -1036,8 +1034,7 @@ public class PlayerActivity extends Activity {
         t.setShadowLayer(dp(3), 0, 0, 0xCC000000);
         b.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         b.setOnClickListener(v -> seekBy(fwd ? skipMs : -skipMs));
-        b.setBackground(accentBg(0x00000000, 0, true, 0x99));
-        b.setOnFocusChangeListener((v, f) -> v.animate().scaleX(f ? 1.12f : 1f).scaleY(f ? 1.12f : 1f).setDuration(120).start());
+        b.setOnFocusChangeListener((v, f) -> { iv.setColorFilter(f ? accent : Color.WHITE); t.setTextColor(f ? accent : Color.WHITE); v.animate().scaleX(f ? 1.15f : 1f).scaleY(f ? 1.15f : 1f).setDuration(120).start(); });
         return b;
     }
 
