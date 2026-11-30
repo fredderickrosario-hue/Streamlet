@@ -302,3 +302,6 @@ body:not(.tv) #profiles.pwshow .pstag{display:inline-block;padding:5px 10px;bord
 /* phone: the poster fills the top of the screen (zoomed in), fading into the page */
 body:not(.tv) #profiles.pwshow .psbg{top:0;height:76%}
 #profiles .pslogo{display:block;margin-top:10px;max-width:min(36vw,520px);max-height:calc(var(--vh,1vh) * 15);object-fit:contain;object-position:left bottom;filter:drop-shadow(0 4px 18px rgba(0,0,0,.7))}
+/* filled icons (current menu item, Watchlist / Like / Watched when on): the accent gradient made vivid, with a soft accent glow */
+body nav button.on>svg,body :is(.pib,.ibtn).on svg{filter:saturate(1.8) drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 70%,transparent))}
+.ep .eseen svg{filter:saturate(1.8)}
