@@ -125,7 +125,7 @@ nav button>svg{width:22px;height:22px;stroke-width:1.7}
 
 body.tv .navpill{border-radius:26px;box-shadow:none}
 /* ---- watched ribbon (top-right corner of a poster) ---- */
-.rib{position:absolute;top:0;right:0;width:40px;height:40px;pointer-events:none;z-index:2;background:linear-gradient(225deg,var(--acc) 0 50%,transparent 50%)}
+.rib{position:absolute;top:0;right:0;width:40px;height:40px;pointer-events:none;z-index:2;background:linear-gradient(225deg,var(--acc),var(--acc2,var(--acc)));clip-path:polygon(0 0,100% 0,100% 100%);opacity:.9}
 .rib::after{content:"";position:absolute;top:4px;right:5px;width:15px;height:15px;background:var(--btnt);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/contain no-repeat}
 /* ---- hold menu ---- */
 .card,.cwb,.wlb{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -144,8 +144,8 @@ body.tv .menu .box{border-radius:24px;max-width:460px;margin:0 auto}
 .dtop>*{pointer-events:auto}
 .ibtn{width:44px;height:44px;border-radius:50%;border:0;display:inline-flex;align-items:center;justify-content:center;background:rgba(10,10,14,.5);color:#fff;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
 .ibtn svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.ibtn.on{color:var(--acc)}
-.ibtn.on svg.fill,.ibtn.on.fill svg{fill:currentColor}
+.ibtn.on{color:#fff}
+.ibtn.on svg{fill:url(#navFill)}
 .dhero{position:relative;height:clamp(300px,52vh,470px);background:var(--panel2) center 18%/cover no-repeat}
 .dgrad{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.35),transparent 32%,color-mix(in srgb,var(--bg) 70%,transparent) 78%,var(--bg) 100%)}
 .dlogo{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);max-width:72%;max-height:96px;object-fit:contain;filter:drop-shadow(0 4px 16px rgba(0,0,0,.8))}

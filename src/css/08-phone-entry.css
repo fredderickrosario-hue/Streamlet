@@ -27,8 +27,8 @@ body:not(.tv) :is(#detail,#episode) .dacts2{display:flex;align-items:center;gap:
 body:not(.tv) :is(#detail,#episode) .dacts2 .hb.p{flex:0 0 auto;min-width:150px;height:50px;padding:0 30px;border-radius:999px;background:#fff;color:#0d0d14;box-shadow:none;font-size:16px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-right:8px}
 body:not(.tv) :is(#detail,#episode) .dacts2 .pib,body:not(.tv) :is(#detail,#episode) .dacts2 .ibtn{width:48px;height:48px;padding:0;border:0;background:none;box-shadow:none;color:#fff;display:inline-grid;place-items:center;opacity:.92}
 body:not(.tv) :is(#detail,#episode) .dacts2 .pib svg,body:not(.tv) :is(#detail,#episode) .dacts2 .ibtn svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-body:not(.tv) :is(#detail,#episode) .dacts2 .pib.on,body:not(.tv) :is(#detail,#episode) .dacts2 .ibtn.on{color:var(--acc);opacity:1}
-body:not(.tv) :is(#detail,#episode) .dacts2 .pib.on svg,body:not(.tv) :is(#detail,#episode) .dacts2 .ibtn.on svg{fill:color-mix(in srgb,var(--acc) 45%,transparent)}
+body:not(.tv) :is(#detail,#episode) .dacts2 .pib.on,body:not(.tv) :is(#detail,#episode) .dacts2 .ibtn.on{color:#fff;opacity:1}
+body:not(.tv) :is(#detail,#episode) .dacts2 .pib.on svg,body:not(.tv) :is(#detail,#episode) .dacts2 .ibtn.on svg{fill:url(#navFill)}
 body:not(.tv) :is(#detail,#episode) .dinfo,body:not(.tv) :is(#detail,#episode) .dgen,body:not(.tv) :is(#detail,#episode) .dphone{display:none}
 body:not(.tv) :is(#detail,#episode) .relbadge{align-self:flex-start;margin:0 0 10px}
 body:not(.tv) :is(#detail,#episode) .dhint{position:absolute;left:50%;bottom:14px;margin-left:-14px;width:28px;height:28px;color:rgba(255,255,255,.7);animation:dhint 1.8s ease-in-out infinite}
