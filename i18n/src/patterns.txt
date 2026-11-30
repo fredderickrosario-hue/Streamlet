@@ -27,3 +27,6 @@
 ^All (\d+) sites Torrentio searches$ ||| Les $1 sites où Torrentio cherche ||| Los $1 sitios donde busca Torrentio
 ^(\d+) in progress$ ||| $1 en cours ||| $1 en curso
 ^(\d+) in watchlist$ ||| $1 dans ma liste ||| $1 en mi lista
+^(\d+) addons?$ ||| $1 addon(s) ||| $1 addon(s)
+^(\d+) spaces?$ ||| $1 espace(s) ||| $1 espacio(s)
+^(\d+) profiles?$ ||| $1 profil(s) ||| $1 perfil(es)

@@ -371,3 +371,12 @@ Synced ||| Synchronisé ||| Sincronizado
 Syncing… ||| Synchronisation… ||| Sincronizando…
 Syncs the display to the video frame rate to reduce judder, where supported ||| Synchronise l’affichage sur la fréquence d’images de la vidéo pour réduire les saccades, si pris en charge ||| Sincroniza la pantalla con la frecuencia de imagen del video para reducir saltos, si es compatible
 System notifications ||| Notifications du système ||| Notificaciones del sistema
+Restore an earlier setup ||| Restaurer une configuration précédente ||| Restaurar una configuración anterior
+Press again to restore this setup on all your devices ||| Appuyez de nouveau pour restaurer cette configuration sur tous vos appareils ||| Pulsa de nuevo para restaurar esta configuración en todos tus dispositivos
+Restoring… ||| Restauration… ||| Restaurando…
+Looking… ||| Recherche… ||| Buscando…
+No earlier setup is saved yet. From now on one is kept before every change. ||| Aucune configuration précédente n’est encore enregistrée. Désormais, une copie est gardée avant chaque changement. ||| Aún no hay ninguna configuración anterior guardada. A partir de ahora se guarda una antes de cada cambio.
+Your addons, spaces and profiles as they were. The newest is first: ||| Vos addons, espaces et profils tels qu’ils étaient. Les plus récents d’abord : ||| Tus addons, espacios y perfiles como estaban. Los más recientes primero:
+Setup restored ||| Configuration restaurée ||| Configuración restaurada
+This device ||| Cet appareil ||| Este dispositivo
+Your account ||| Votre compte ||| Tu cuenta

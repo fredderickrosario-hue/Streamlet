@@ -62,12 +62,68 @@ async function applyRemoteAddons(list){
   addons = out.filter(Boolean); ensureUids();
   try { localStorage.setItem('streamlet.addons', JSON.stringify(addons)); } catch {}
 }
-async function mergeFamily(R){
+/* ---- safety copies of the shared setup (addons, spaces, profiles, keys). This device keeps its last versions (taken when the app
+   starts and before a sync replaces them) and the account keeps the versions it had before each change, so a sign-in or a sync that
+   replaces them can always be undone: Settings > Account > Restore an earlier setup ---- */
+const BAK_LS = 'slbak.fam';                                              // outside streamlet.*: survives signing out and clearing the app's data
+const famNorm = f => ({addons:(f.addons || []).map(a => typeof a === 'string' ? {url:a} : {url:a.url, uid:a.uid || null, label:a.label || null}), spaces:f.spaces || [], profiles:f.profiles || []});
+const famStable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x);   // the account returns fields in its own order
+const famSig = f => { const n = clean(famNorm(f)); return famStable([n.addons.map(a => a.url).sort(), n.spaces, n.profiles.map(p => [p.id, p.name, p.avatar || '', !!p.kids])]); };
+function famNow(){
+  return clean({addons:addons.map(a => ({url:a.url, uid:a.uid || null, label:a.label || null})), spaces:spaces || [], profiles:profiles || [], repos:reposGet(),
+    tmdb:lsGet('streamlet.tmdb', '') || '', rd:lsGet('streamlet.rd', '') || '', qcshows:lsGet('streamlet.qcshows', null)});
+}
+function famSnap(why){
+  try {
+    const f = famNow(); if (!f.addons.length && !f.spaces.length) return;
+    const list = lsGet(BAK_LS, []) || [], sig = famSig(f);
+    if (list.some(x => x.sig === sig)) return;                            // already kept
+    list.unshift({t:Date.now(), why, sig, ...f}); lsSet(BAK_LS, list.slice(0, 8));
+  } catch {}
+}
+let cloudFam = null;                                                     // the account's shared setup as last read or written
+async function famHistAdd(R){                                            // the account's version is about to be replaced: keep it (last 10)
+  if (!R || !db || !user) return;
+  try {
+    const {doc, getDoc, setDoc} = FB.fs, ref = doc(db, 'users', user.uid, 'sync', 'famhist');
+    const snap = await getDoc(ref), list = (snap.exists() && Array.isArray(snap.data().list)) ? snap.data().list : [], sig = famSig(R);
+    if (list.some(x => x.sig === sig)) return;
+    list.push(clean({t:Date.now(), sig, addons:famNorm(R).addons, spaces:R.spaces || [], profiles:R.profiles || [], repos:R.repos || null, tmdb:R.tmdb ?? null, rd:R.rd ?? null, qcshows:R.qcshows ?? null}));
+    await setDoc(ref, {list:list.slice(-10)});
+  } catch {}
+}
+async function famRestore(f){                                            // put an earlier setup back, here and on every device
+  famSnap('before restore');
+  const m = metaGet(), now = Date.now();
+  if (Array.isArray(f.profiles) && f.profiles.length) { profiles = f.profiles; lsSet('streamlet.profiles', profiles); m.profilesT = now; }
+  if (Array.isArray(f.spaces) && f.spaces.length) { spaces = f.spaces; lsSet('streamlet.spaces2', spaces); m.spacesT = now; }
+  if (Array.isArray(f.addons) && f.addons.length) { await applyRemoteAddons(f.addons); m.addonsT = now; }
+  if (Array.isArray(f.repos)) { lsSet('streamlet.repos', f.repos); m.reposT = now; }
+  if (f.tmdb) { lsSet('streamlet.tmdb', f.tmdb); m.tmdbT = now; }
+  if (f.rd) { lsSet('streamlet.rd', f.rd); m.rdT = now; }
+  if (Array.isArray(f.qcshows)) { lsSet('streamlet.qcshows', f.qcshows.length ? f.qcshows : null); m.qcT = now; }
+  lsSet('streamlet.meta', m);
+  if (user && db) { try { await withTimeout(pushAll(), 15000); } catch (e) { noteErr(e); } }
+  toast('Setup restored');
+  setTimeout(() => location.reload(), 900);
+}
+async function famChoices(){                                             // what can be restored: this device's copies, then the account's
+  const out = (lsGet(BAK_LS, []) || []).map(x => ({...x, where:'This device'}));
+  if (user && db) { try { const s = await withTimeout(FB.fs.getDoc(FB.fs.doc(db, 'users', user.uid, 'sync', 'famhist')), 8000); if (s.exists()) for (const x of (s.data().list || [])) out.push({...x, where:'Your account'}); } catch {} }
+  const curSig = famSig(famNow()), seen = new Set([curSig]);
+  return out.filter(x => !seen.has(x.sig) && seen.add(x.sig)).sort((a, b) => b.t - a.t);
+}
+
+async function mergeFamily(R, first){
   const m = metaGet(); let changed = false; R = R || {};
-  if (R.profiles && (R.profilesT || 0) > (m.profilesT || 0)) { profiles = R.profiles; lsSet('streamlet.profiles', profiles); m.profilesT = R.profilesT; changed = true; if (profile) profile = profiles.find(x => x.id === profile.id) || profile; }
-  if (R.spaces && (R.spacesT || 0) > (m.spacesT || 0)) { spaces = R.spaces; lsSet('streamlet.spaces2', spaces); m.spacesT = R.spacesT; changed = true; if (cur) cur = spaces.find(x => x.id === cur.id) || cur; }
+  if (R.profiles || R.spaces || R.addons) cloudFam = R;
+  const lt = k => first && m.acct !== user.uid ? 0 : (m[k] || 0);            // a device's first sync with this account: the account's setup wins (its own is kept as a copy, and its extra addons are added)
+  const replacing = (R.profiles && (R.profilesT || 0) > lt('profilesT')) || (R.spaces && (R.spacesT || 0) > lt('spacesT')) || (R.addons && ((R.addonsT || 0) > lt('addonsT') || lt('addonsT') === 0));
+  if (replacing) famSnap('sync');
+  if (R.profiles && (R.profilesT || 0) > lt('profilesT')) { profiles = R.profiles; lsSet('streamlet.profiles', profiles); m.profilesT = R.profilesT; changed = true; if (profile) profile = profiles.find(x => x.id === profile.id) || profile; }
+  if (R.spaces && (R.spacesT || 0) > lt('spacesT')) { spaces = R.spaces; lsSet('streamlet.spaces2', spaces); m.spacesT = R.spacesT; changed = true; if (cur) cur = spaces.find(x => x.id === cur.id) || cur; }
   if (R.addons) {
-    const rT = R.addonsT || 0, lT = m.addonsT || 0;
+    const rT = R.addonsT || 0, lT = lt('addonsT');
     if (rT > lT || lT === 0) {
       const rUrls = R.addons.map(x => typeof x === 'string' ? x : x.url);
       const localOnly = lT === 0 ? addons.filter(a => !rUrls.includes(a.url) && !(isTio(a.url) && rUrls.some(isTio)))   // the account's own Torrentio wins over the built-in one
@@ -79,13 +135,13 @@ async function mergeFamily(R){
       if (sig() !== before) changed = true;
     }
   } else if (addons.length && !m.addonsT) m.addonsT = Date.now();
-  if (R.repos && (R.reposT || 0) > (m.reposT || 0)) { lsSet('streamlet.repos', R.repos); m.reposT = R.reposT; }
+  if (R.repos && (R.reposT || 0) > lt('reposT')) { lsSet('streamlet.repos', R.repos); m.reposT = R.reposT; }
   if (!m.tmdbT && lsGet('streamlet.tmdb', '')) m.tmdbT = 1;                      // a key entered before this synced: push it unless the account already has a newer one
-  if (typeof R.tmdb === 'string' && (R.tmdbT || 0) > (m.tmdbT || 0)) { lsSet('streamlet.tmdb', R.tmdb); m.tmdbT = R.tmdbT; try { fillTmdb(); } catch {} setTimeout(() => { try { wzUpgrade(); } catch {} }, 1500); }
+  if (typeof R.tmdb === 'string' && R.tmdb && (R.tmdbT || 0) > lt('tmdbT')) { lsSet('streamlet.tmdb', R.tmdb); m.tmdbT = R.tmdbT; try { fillTmdb(); } catch {} setTimeout(() => { try { wzUpgrade(); } catch {} }, 1500); }
   if (!m.rdT && lsGet('streamlet.rd', '')) m.rdT = 1;
-  if (typeof R.rd === 'string' && (R.rdT || 0) > (m.rdT || 0)) { lsSet('streamlet.rd', R.rd); m.rdT = R.rdT; try { tioFill(); } catch {} }
+  if (typeof R.rd === 'string' && R.rd && (R.rdT || 0) > lt('rdT')) { lsSet('streamlet.rd', R.rd); m.rdT = R.rdT; try { tioFill(); } catch {} }
   if (!m.qcT && Array.isArray(lsGet('streamlet.qcshows', null))) m.qcT = 1;
-  if (Array.isArray(R.qcshows) && (R.qcT || 0) > (m.qcT || 0)) { lsSet('streamlet.qcshows', R.qcshows.length ? R.qcshows : null); m.qcT = R.qcT; try { qcMem.clear(); qcFillShows(); } catch {} }
+  if (Array.isArray(R.qcshows) && (R.qcT || 0) > lt('qcT')) { lsSet('streamlet.qcshows', R.qcshows.length ? R.qcshows : null); m.qcT = R.qcT; try { qcMem.clear(); qcFillShows(); } catch {} }
   lsSet('streamlet.meta', m);
   return changed;
 }
@@ -135,9 +191,9 @@ function mergeBlobs(docs){
   }
   return changed;
 }
-function mergeProfile(id, R){
+function mergeProfile(id, R, first){
   let changed = false;
-  const lT = plsGet(id, 'settingsT', 0), rT = R.settingsT || 0;
+  const lT = first && metaGet().acct !== user.uid ? 0 : plsGet(id, 'settingsT', 0), rT = R.settingsT || 0;
   if (R.settings && rT > lT) {
     plsSet(id, 'settings', R.settings); plsSet(id, 'settingsT', rT); changed = true;
     if (profile && profile.id === id) { settings = {subLang:'off', audioLang:'any', ...R.settings}; fillSettingsUI(); }
@@ -180,7 +236,10 @@ async function pushAll(){
   if (m.qcT) { const q = lsGet('streamlet.qcshows', null); fam.qcshows = Array.isArray(q) ? q : []; fam.qcT = m.qcT; }
   if (m.rdT) { fam.rd = lsGet('streamlet.rd', '') || ''; fam.rdT = m.rdT; }
   if (m.tmdbT) { fam.tmdb = lsGet('streamlet.tmdb', '') || ''; fam.tmdbT = m.tmdbT; }
-  if (Object.keys(fam).length) { const sig = JSON.stringify(fam); if (sig !== pushSig.fam) { await setDoc(doc(db, ...base, 'sync', 'family'), clean(fam), {merge:true}); pushSig.fam = sig; } }
+  if (Object.keys(fam).length) { const sig = JSON.stringify(fam); if (sig !== pushSig.fam) {
+    if (cloudFam && famSig({...cloudFam, ...fam}) !== famSig(cloudFam)) await famHistAdd(cloudFam);   // addons, spaces or profiles change: the account keeps the version it had
+    await setDoc(doc(db, ...base, 'sync', 'family'), clean(fam), {merge:true}); pushSig.fam = sig; cloudFam = {...(cloudFam || {}), ...clean(fam)};
+  } }
   for (const p of profiles) {
     const hist = plsGet(p.id, 'history', []), removed = plsGet(p.id, 'removed', {}), sT = plsGet(p.id, 'settingsT', 0);
     const wl = plsGet(p.id, 'watchlist', []), wlrem = plsGet(p.id, 'wlRemoved', {});
@@ -212,11 +271,12 @@ async function cloudDeleteProfile(id){
 async function initialSync(){
   const {doc, getDoc, getDocs, collection} = FB.fs, base = ['users', user.uid];
   const fam = await getDoc(doc(db, ...base, 'sync', 'family'));
-  await mergeFamily(fam.exists() ? fam.data() : null);
+  await mergeFamily(fam.exists() ? fam.data() : null, true);
   if (addons.some(a => a.pending)) await applyRemoteAddons(addons.map(a => a.url));
   const ps = await getDocs(collection(db, ...base, 'profiles'));
-  ps.forEach(d => mergeProfile(d.id, d.data()));
+  ps.forEach(d => mergeProfile(d.id, d.data(), true));
   try { const bs = await getDocs(collection(db, ...base, 'sync')), arr = []; bs.forEach(d => { if (d.id.startsWith('b__')) arr.push(d); }); mergeBlobs(arr); } catch {}
+  { const m = metaGet(); if (m.acct !== user.uid) { m.acct = user.uid; lsSet('streamlet.meta', m); } }   // from now on this device and the account sync change by change
   await pushAll();
 }
 function refreshUI(){
@@ -345,13 +405,34 @@ function showLogin(){
 }
 
 /* ----- account card (Addons tab) ----- */
+function famUI(){                                                       // Settings > Account: put an earlier setup back
+  const box = h('div', {style:'margin-top:12px'});
+  const btn = h('button', {class:'btn ghost sm', type:'button'}, 'Restore an earlier setup');
+  const row = f => {
+    let armed = false; const n = famNorm(f), d = new Date(f.t);
+    const when = d.toLocaleDateString(i18nLoc(), {month:'short', day:'numeric'}) + ', ' + d.toLocaleTimeString(i18nLoc(), {hour:'2-digit', minute:'2-digit'});
+    const b = h('button', {class:'btn ghost sm', type:'button', style:'display:flex;width:100%;justify-content:flex-start;text-align:left;margin-top:8px;white-space:normal;height:auto;padding:10px 14px'},
+      `${when} · ${n.addons.length} addon${n.addons.length === 1 ? '' : 's'} · ${n.spaces.length} space${n.spaces.length === 1 ? '' : 's'} · ${n.profiles.length} profile${n.profiles.length === 1 ? '' : 's'} · ${f.where}`);
+    b.onclick = () => { if (!armed) { armed = true; b.textContent = 'Press again to restore this setup on all your devices'; return; } b.disabled = true; b.textContent = 'Restoring…'; famRestore(f); };
+    return b;
+  };
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Looking…';
+    const list = await famChoices().catch(() => []);
+    btn.remove();
+    if (!list.length) { box.append(h('p', {style:'margin:0;font-size:13px'}, 'No earlier setup is saved yet. From now on one is kept before every change.')); return; }
+    box.append(h('p', {style:'margin:0 0 2px;font-size:13px'}, 'Your addons, spaces and profiles as they were. The newest is first:'), ...list.slice(0, 12).map(row));
+    try { box.querySelector('button').focus(); } catch {}
+  };
+  box.append(btn); return box;
+}
 function fillAccountUI(){
   const c = $('#acctCard'); if (!c) return;
   const status = {local:'Not synced', syncing:'Syncing…', synced:'Synced' + (lastSync ? ' · ' + new Date(lastSync).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : ''), error:'Sync problem: ' + syncErr + (/permission|denied/i.test(syncErr) ? ' (publish the Firestore rules in the Firebase console)' : '')}[syncState] || '';
-  if (!FB) { c.replaceChildren(h('p', {style:'margin:0'}, "Cloud sync isn't available right now (offline?). The app still works on this device.")); return; }
+  if (!FB) { c.replaceChildren(h('p', {style:'margin:0'}, "Cloud sync isn't available right now (offline?). The app still works on this device."), famUI()); return; }
   if (!user) {
     c.replaceChildren(h('p', {style:'margin:0 0 10px'}, 'Not signed in. Your data only lives on this device.'),
-      h('button', {class:'btn sm', type:'button', onclick:() => showLogin()}, 'Sign in to sync'));
+      h('button', {class:'btn sm', type:'button', onclick:() => showLogin()}, 'Sign in to sync'), famUI());
     return;
   }
   let armed = false;
@@ -365,7 +446,7 @@ function fillAccountUI(){
   c.replaceChildren(h('div', {style:'font-weight:650'}, user.email || user.displayName || 'Signed in'), h('p', {style:'margin:2px 0 4px'}, status),
     h('p', {style:'margin:0 0 10px;font-size:13px'}, addons.length + ' addon' + (addons.length === 1 ? '' : 's') + ' on this device' + (addons.some(a => a.pending) ? ' · some could not load yet' : '')),
     h('div', {style:'display:flex;gap:8px;flex-wrap:wrap'},
-      h('button', {class:'btn ghost sm', type:'button', onclick:async () => { syncState = 'syncing'; fillAccountUI(); try { await initialSync(); syncErr = ''; refreshUI(); } catch (e) { noteErr(e); } }}, 'Sync now'), out));
+      h('button', {class:'btn ghost sm', type:'button', onclick:async () => { syncState = 'syncing'; fillAccountUI(); try { await initialSync(); syncErr = ''; refreshUI(); } catch (e) { noteErr(e); } }}, 'Sync now'), out), famUI());
 }
 
 /* ----- startup ----- */
@@ -400,6 +481,7 @@ async function onUser(u){
   } else { fillAccountUI(); }
 }
 async function startAuth(){
+  famSnap('start');                                                       // this device's setup as it opens, before any sync can touch it
   // a device that has been signed in before opens straight from its own saved data; the sync happens behind the scenes
   if ((lsGet('streamlet.wasUser', 0) || localStorage.getItem('streamlet.skipLogin') === '1') && lsGet('streamlet.profile.last', null)) { earlyBoot = true; initProfiles(); bootApp(); }
   else showLoginSplash('Loading…');
