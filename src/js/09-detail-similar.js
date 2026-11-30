@@ -586,7 +586,7 @@ function rankStreams(all, itemId){                                    // best fi
 /* episodes: drop sources that are plainly another episode (S06E07 when you asked for E08) or a double file when the
    episode is a single one (S06E04-E05). Numbers are the ones the stream addons use (IMDb, sid). Nothing left: keep them all. */
 function epClean(list, sid, parts){
-  const m = /:(\d+):(\d+)$/.exec(String(sid || '')); if (!m || !list || !list.length) return list;
+  const m = /:(\d+):(\d+)$/.exec(String(sid || '')); if (!m || !list || !list.length || parts > 1) return list;   // a merged episode: file names can't tell, the player's length check does
   const S = +m[1], E = +m[2], E2 = E + Math.max(1, parts || 1) - 1;
   const ok = list.filter(st => {
     const bh = st.behaviorHints || {}, t = [bh.filename, st.title, st.description, st.name].filter(Boolean).join('\n');

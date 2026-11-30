@@ -7,7 +7,7 @@ const eoPrefs = () => mapGet('streamlet.eporder');
 const eoOn = id => eoPrefs()[id] === 'tmdb';
 const eoMem = new Map();
 async function eoVideos(id){                                              // TMDB's episode list for a show, kept 3 days
-  const k = 'streamlet.eotm.' + id, hit = eoMem.get(id) || lsGet(k, null);
+  const k = 'streamlet.eotm2.' + id, hit = eoMem.get(id) || lsGet(k, null);
   if (hit && Date.now() - hit.t < 3 * 864e5 && Array.isArray(hit.v)) { eoMem.set(id, hit); return hit.v; }
   const r = await tmMeta('series', id), v = (r.meta.videos || []).filter(x => x.season >= 0);
   const rec = {t:Date.now(), v}; eoMem.set(id, rec); try { lsSet(k, rec); } catch {}

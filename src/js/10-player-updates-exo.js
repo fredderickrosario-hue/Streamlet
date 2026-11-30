@@ -43,7 +43,7 @@ async function applySub(entry, keep){
 
 async function loadSubs(){
   const ctx = pl.ctx, myId = pl.id; if (!ctx) return;
-  const cands = [ctx.id, ...(ctx.alt || [])];
+  const cands = ctx.sid ? [ctx.sid, ctx.id] : [ctx.id, ...(ctx.alt || [])];   // sid: the IMDb episode (TMDB numbering can differ)
   const srcs = addons.map(a => ({a, sid:cands.find(c => supports(a, 'subtitles', ctx.type, c))})).filter(x => x.sid);
   pl.nSrc = srcs.length; pl.loading = srcs.length > 0; renderPanel();
   await Promise.all(srcs.map(async ({a, sid}) => {
@@ -249,7 +249,7 @@ const nativePlayer = () => {
   } catch { return null; }
 };
 async function collectSubs(ctx){
-  const cands = [ctx.id, ...(ctx.alt || [])];
+  const cands = ctx.sid ? [ctx.sid, ctx.id] : [ctx.id, ...(ctx.alt || [])];   // sid: the IMDb episode (TMDB numbering can differ)
   const srcs = addons.map(a => ({a, sid:cands.find(c => supports(a, 'subtitles', ctx.type, c))})).filter(x => x.sid), out = [];
   await Promise.all(srcs.map(async ({a, sid}) => {
     try { const r = await getJSON(`${a.base}/subtitles/${ctx.type}/${enc(sid)}.json`); for (const x of (r.subtitles || [])) if (x.url) out.push({...x, addon:an(a)}); } catch {}
@@ -265,9 +265,10 @@ async function fetchSegments(ctx){
     const first = x => String(x || '').split(':')[0];
     const imdb = [ctx.alt && ctx.alt[0], ctx.info && ctx.info.item && ctx.info.item.id].map(first).find(x => /^tt\d+$/.test(x));
     if (!imdb) return null;
-    const key = `${imdb}:${ctx.ep.season ?? 1}:${ctx.ep.episode}`;
+    const sn = /:(\d+):(\d+)$/.exec(String(ctx.sid || '')), S = sn ? +sn[1] : ctx.ep.season ?? 1, E = sn ? +sn[2] : ctx.ep.episode;   // the IMDb episode numbers
+    const key = `${imdb}:${S}:${E}`;
     if (segCache.has(key)) return segCache.get(key);
-    const url = `https://api.introdb.app/segments?imdb_id=${imdb}&season=${ctx.ep.season ?? 1}&episode=${ctx.ep.episode}`, N = nativePlayer();
+    const url = `https://api.introdb.app/segments?imdb_id=${imdb}&season=${S}&episode=${E}`, N = nativePlayer();
     const j = N && N.httpGet ? JSON.parse((await N.httpGet({url})).body) : await (await fetch(url)).json();
     const seg = x => x && x.start_ms != null && x.end_ms > x.start_ms ? [Math.round(x.start_ms), Math.round(x.end_ms)] : null;
     const out = {intro:seg(j.intro), recap:seg(j.recap), outro:seg(j.outro)};

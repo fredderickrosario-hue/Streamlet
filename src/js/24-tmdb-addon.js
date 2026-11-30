@@ -462,7 +462,13 @@ async function tmEpMap(imdb, videos){
         else c = [c[Math.min(at, c.length - 1)]];
       }
     }
-    if (!c.length) { const t = nm(v.title); if (t.length > 3) c = real.filter(x => nm(x.name || x.title) === t); }
+    if (!c.length) {                                                       // no usable date (Cinemeta often has none): by title
+      const t = nm(v.title);
+      if (t.length > 3) {
+        c = real.filter(x => nm(x.name || x.title) === t);
+        if (!c.length) { c = real.filter(x => nm(x.name || x.title).startsWith(t) && /\(\s*\d\s*\)|\bpart\s*\d|\bpt\.?\s*\d/i.test(x.name || x.title || '')).sort((a, b) => a.season - b.season || a.episode - b.episode); if (c.length > 1) parts = c.length; }   // "Niagara" = "Niagara (1)" + "Niagara (2)"
+      }
+    }
     if (!c.length) continue;
     const pick = c[0];
     if (pick.season !== v.season || pick.episode !== v.episode || parts > 1) { v.sid = `${imdb}:${pick.season}:${pick.episode}`; if (parts > 1) v.parts = parts; }
