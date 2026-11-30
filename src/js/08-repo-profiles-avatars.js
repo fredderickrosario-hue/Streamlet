@@ -222,12 +222,19 @@ function fillSettingsUI(){
   };
   fill($('#setSub'), ['off','Off'], 'subLang');
   fill($('#setAud'), ['any','Any'], 'audioLang');
+  const pl = $('#setPLang');                                              // this profile's language (menus, titles, descriptions, posters)
+  if (pl) {
+    pl.replaceChildren(h('option', {value:''}, 'Same as the app'), ...Object.entries(I18N_NAMES).map(([v, n]) => h('option', {value:v, 'data-ni':''}, n)));
+    pl.value = (settings.ui && I18N_NAMES[settings.ui.lang]) ? settings.ui.lang : '';
+    pl.onchange = () => { uiSet({lang:pl.value || undefined}); langChanged(); };
+  }
   $('#profRow').replaceChildren(h('span', {style:'font-weight:700;font-size:20px;display:inline-flex;align-items:center;gap:14px'}, profile ? [avatarEl(profile, 52), profile.name] : ''),
     h('button', {class:'btn ghost sm', type:'button', onclick:() => showProfiles()}, 'Switch / manage'));
 }
 function loadProfileData(){
   settings = {subLang:'off', audioLang:'any', ...pget('settings', {})};
   fillSettingsUI();
+  try { i18nSet(effLang()); } catch {}                                    // the app in this profile's language
 }
 async function selectProfile(p){
   try { if (!(await kidGate(p))) return; } catch {}                    // leaving a kids profile that has a PIN

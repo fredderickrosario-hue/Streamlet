@@ -26,6 +26,12 @@ function setTvHero(ctx, instant){
   const fk = tin.contains(document.activeElement) ? document.activeElement.dataset.k : null;   // the button you were on stays focused when the slide changes
   const many = heroSlides.length > 1;
   const step = d => { heroPause(15000); heroGo(heroIdx + d); };
+  tin._m = m;
+  if (metaLang() && !m._loc && typeof locMeta === 'function') locMeta(m, ctx.type, true).then(x => {   // the profile's language: TMDB's name, logo and description
+    if (!x || x === m || tin._m !== m || !tin.isConnected) return;
+    const t0 = tin.querySelector('.tlogo, .ttitle'); if (t0 && (x.logo || x.name)) t0.replaceWith(x.logo ? h('img', {class:'tlogo', src:x.logo, alt:x.name || m.name, onerror:e => e.target.replaceWith(h('div', {class:'ttitle'}, x.name || m.name))}) : h('div', {class:'ttitle'}, x.name));
+    const d0 = tin.querySelector('.tdesc'); if (d0 && x.description) d0.textContent = x.description;
+  }).catch(() => {});
   tin.replaceChildren(
     ctx.tag ? h('div', {class:'ttag'}, ctx.tag) : ctx.kick ? h('div', {class:'tkick'}, ctx.kick) : null,
     logo,
@@ -99,7 +105,7 @@ async function heroFind(sp){
       }
       const nx = future[0], last = sorted.filter(v => dayOf(v.released) <= now).pop();
       if (nx && (nx.episode ?? 1) === 1 && (nx.season ?? 1) > ((last && last.season) || 0))
-        return {a:ma, m, type:'series', tag:`Season ${nx.season} returns ${new Date(nx.released).toLocaleDateString(undefined, {month:'short', day:'numeric', timeZone:'UTC'})}`, rank:1};
+        return {a:ma, m, type:'series', tag:`Season ${nx.season} returns ${new Date(nx.released).toLocaleDateString(i18nLoc(), {month:'short', day:'numeric', timeZone:'UTC'})}`, rank:1};
     } catch {}
     return null;
   })(), new Promise(r => setTimeout(() => r(null), 5000))])))).filter(Boolean);

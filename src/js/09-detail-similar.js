@@ -34,7 +34,7 @@ function iconBtn(path, label, onclick, cls = ''){
   b.innerHTML = `<svg viewBox="0 0 24 24">${path}</svg>`;
   return b;
 }
-const fmtDate = d => { try { return new Date(d).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'}); } catch { return ''; } };
+const fmtDate = d => { try { return new Date(d).toLocaleDateString(i18nLoc(), {month:'short', day:'numeric', year:'numeric', timeZone:'UTC'}); } catch { return ''; } };
 function heroBlock(meta, bg){
   const hero = h('div', {class:'dhero'}, h('div', {class:'dgrad'}));
   const u = bg || meta.background || meta.poster;
@@ -487,8 +487,9 @@ async function openDetail(addon, type, item, opts = {}){
   };
   build(false);
   const ma = supports(addon, 'meta', type, item.id) ? addon : addons.find(x => supports(x, 'meta', type, item.id));
-  if (ma) { try { const r = await getJSON(`${ma.base}/meta/${type}/${enc(item.id)}.json`); meta = {...item, ...r.meta}; } catch {} }
-  async function reloadMeta(){ if (ma) { try { const r = await getJSON(`${ma.base}/meta/${type}/${enc(item.id)}.json`); meta = {...item, ...r.meta}; if (!r.meta._rawVideos) delete meta._rawVideos; } catch {} } curSeason = null; build(true); }
+  const loc = async m => { try { return ma && !String(ma.base).startsWith('tmdb://') ? await withTimeout(locMeta(m, type), 6000) : m; } catch { return m; } };   // another addon's (English) page: in the profile's language from TMDB
+  if (ma) { try { const r = await getJSON(`${ma.base}/meta/${type}/${enc(item.id)}.json`); meta = await loc({...item, ...r.meta}); } catch {} }
+  async function reloadMeta(){ if (ma) { try { const r = await getJSON(`${ma.base}/meta/${type}/${enc(item.id)}.json`); meta = await loc({...item, ...r.meta}); if (!r.meta._rawVideos) delete meta._rawVideos; } catch {} } curSeason = null; build(true); }
   const {sorted} = build(true);
   const rs = opts.resume;
   if (rs && type === 'series') { const rv = sorted.find(v => v.id === rs.id); if (rv) openEpisode(addon, type, meta, rv, sorted); }

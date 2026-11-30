@@ -201,7 +201,7 @@ function openWL(e){
 let mlTab = 'list', mlTok = 0;
 const ML_TABS = [['list', 'Watchlist'], ['watching', 'Watching'], ['history', 'History'], ['foryou', 'For you']];
 const mlHere = sp => allHist() || sp === (cur && cur.id);
-const fmtDay = t => { try { return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric'}); } catch { return ''; } };
+const fmtDay = t => { try { return new Date(t).toLocaleDateString(i18nLoc(), {month:'short', day:'numeric'}); } catch { return ''; } };
 function mlCard(e, sub, extra, ctx){
   const b = h('button', {class:'wlb', type:'button', 'data-id':e.itemId, onclick:() => openWL(e)}, posterEl(e), h('div', {class:'t'}, e.name), h('div', {class:'s'}, sub));
   attachHold(b, {...e}, ctx || {});

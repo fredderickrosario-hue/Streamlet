@@ -1,0 +1,344 @@
+About ||| À propos ||| Acerca de
+Account ||| Compte ||| Cuenta
+Account deleted ||| Compte supprimé ||| Cuenta eliminada
+Action ||| Action ||| Acción
+Action & Adventure ||| Action et aventure ||| Acción y aventura
+Add ||| Ajouter ||| Agregar
+Add a catalog addon ||| Ajouter un addon de catalogue ||| Agregar un addon de catálogo
+Add an addon first ||| Ajoutez d’abord un addon ||| Primero agrega un addon
+Add list ||| Ajouter la liste ||| Agregar lista
+Add profile ||| Ajouter un profil ||| Agregar perfil
+Add to watchlist ||| Ajouter à ma liste ||| Agregar a mi lista
+Add your TMDB key in Settings to turn this tab into New & Hot: coming soon, trending and top 10. ||| Ajoutez votre clé TMDB dans les Paramètres pour transformer cet onglet en Nouveautés : bientôt, tendances et top 10. ||| Agrega tu clave TMDB en Ajustes para convertir esta pestaña en Novedades: próximamente, tendencias y top 10.
+Add your TMDB key in Settings to use this addon ||| Ajoutez votre clé TMDB dans les Paramètres pour utiliser cet addon ||| Agrega tu clave TMDB en Ajustes para usar este addon
+Add your own list (advanced) ||| Ajouter votre propre liste (avancé) ||| Agregar tu propia lista (avanzado)
+Added a copy of~ ||| Copie ajoutée :~ ||| Copia agregada:~
+Added to watchlist ||| Ajouté à ma liste ||| Agregado a mi lista
+Addon link ||| Lien de l’addon ||| Enlace del addon
+Addon list ||| Liste d’addons ||| Lista de addons
+Addon lists ||| Listes d’addons ||| Listas de addons
+Addon not found. ||| Addon introuvable. ||| Addon no encontrado.
+Addons ||| Addons ||| Addons
+Addons & services ||| Addons et services ||| Addons y servicios
+Addons bring in the movies, shows and streams. Browse a few popular ones to get started. ||| Les addons apportent les films, les séries et les sources. Parcourez quelques addons populaires pour commencer. ||| Los addons traen las películas, las series y las fuentes. Explora algunos populares para empezar.
+Advanced: you can add your own list, a link to a JSON file of addons. ||| Avancé : vous pouvez ajouter votre propre liste, un lien vers un fichier JSON d’addons. ||| Avanzado: puedes agregar tu propia lista, un enlace a un archivo JSON de addons.
+Adventure ||| Aventure ||| Aventura
+Adventurers ||| Aventuriers ||| Aventureros
+Again to delete ||| Encore pour supprimer ||| Otra vez para eliminar
+Aired ||| Diffusion ||| Emisión
+All ||| Tout ||| Todo
+All addons ||| Tous les addons ||| Todos los addons
+All downloads ||| Tous les téléchargements ||| Todas las descargas
+All episodes ||| Tous les épisodes ||| Todos los episodios
+All spaces ||| Tous les espaces ||| Todos los espacios
+Allow Streamlet to install apps in the settings screen that just opened, come back and press Install again. ||| Autorisez Streamlet à installer des applications dans l’écran de réglages qui vient de s’ouvrir, revenez et appuyez de nouveau sur Installer. ||| Permite que Streamlet instale apps en la pantalla de ajustes que se acaba de abrir, vuelve y presiona Instalar otra vez.
+Already caught up ||| Déjà à jour ||| Ya estás al día
+Also show them outside the app, where your browser allows it ||| Les afficher aussi hors de l’app, lorsque le navigateur le permet ||| Mostrarlas también fuera de la app, cuando el navegador lo permita
+Android TV app ||| App Android TV ||| App de Android TV
+Android app ||| App Android ||| App de Android
+Animal friends ||| Amis les animaux ||| Amigos animales
+Animated background ||| Arrière-plan animé ||| Fondo animado
+Animated movies ||| Films d’animation ||| Películas animadas
+Animation ||| Animation ||| Animación
+Anime ||| Anime ||| Anime
+Anime catalogs and metadata. ||| Catalogues et informations d’anime. ||| Catálogos e información de anime.
+Anime, from Kitsu ||| Anime, de Kitsu ||| Anime, de Kitsu
+Any ||| Toutes ||| Cualquiera
+Any photo or picture. It is cropped to a square from the middle. ||| N’importe quelle photo ou image. Elle est recadrée en carré à partir du centre. ||| Cualquier foto o imagen. Se recorta en un cuadrado desde el centro.
+Any rating ||| Toutes les notes ||| Cualquier calificación
+App settings ||| Paramètres de l’app ||| Ajustes de la app
+Appearance ||| Apparence ||| Apariencia
+Arabic ||| Arabe ||| Árabe
+Ask who's watching when the app opens ||| Demander qui regarde à l’ouverture de l’app ||| Preguntar quién está viendo al abrir la app
+Ask who’s watching ||| Demander qui regarde ||| Preguntar quién está viendo
+Asked before switching to another profile ||| Demandé avant de passer à un autre profil ||| Se pide antes de cambiar a otro perfil
+Audio ||| Audio ||| Audio
+Australia ||| Australie ||| Australia
+Automatic source selection ||| Choix automatique de la source ||| Selección automática de la fuente
+Automatic source,~ ||| Source automatique,~ ||| Fuente automática,~
+Autoplay next episode ||| Épisode suivant automatique ||| Reproducir el siguiente episodio
+Award winners · Oscars and Emmys ||| Primés · Oscars et Emmys ||| Premiados · Óscar y Emmy
+Back ||| Retour ||| Atrás
+Back to Settings ||| Retour aux paramètres ||| Volver a Ajustes
+Back to Torrentio's defaults. Your token stays ||| Retour aux réglages par défaut de Torrentio. Votre jeton est conservé ||| Volver a los valores de Torrentio. Tu token se conserva
+Back to the default shows ||| Revenir aux séries par défaut ||| Volver a las series predeterminadas
+Backup ||| Sauvegarde ||| Copia de seguridad
+Backup restored ||| Sauvegarde restaurée ||| Copia restaurada
+Backup saved ||| Sauvegarde enregistrée ||| Copia guardada
+Because you liked~ ||| Parce que vous avez aimé~ ||| Porque te gustó~
+Because you might like~ ||| Parce que vous pourriez aimer~ ||| Porque te podría gustar~
+Because you watched ||| Parce que vous avez regardé ||| Porque viste
+Because you watched~ ||| Parce que vous avez regardé~ ||| Porque viste~
+Belgium ||| Belgique ||| Bélgica
+Best ||| Meilleure ||| Mejor
+Best available ||| Meilleure disponible ||| La mejor disponible
+Best of the~ ||| Le meilleur des~ ||| Lo mejor de los~
+Big smiles ||| Grands sourires ||| Grandes sonrisas
+Brazil ||| Brésil ||| Brasil
+Browse ||| Parcourir ||| Explorar
+Browse addons ||| Parcourir les addons ||| Explorar addons
+Browse tabs ||| Onglets de navigation ||| Pestañas de navegación
+Built in. Family movies rated G and PG, cartoons and kids shows. Needs your TMDB key. ||| Intégré. Films familiaux classés G et PG, dessins animés et émissions jeunesse. Nécessite votre clé TMDB. ||| Integrado. Películas familiares clasificación G y PG, caricaturas y series infantiles. Requiere tu clave TMDB.
+Built in. Trending, popular and top rated movies and shows, with search. Needs your TMDB key in Settings. ||| Intégré. Films et séries tendance, populaires et les mieux notés, avec recherche. Nécessite votre clé TMDB dans les Paramètres. ||| Integrado. Películas y series en tendencia, populares y mejor valoradas, con búsqueda. Requiere tu clave TMDB en Ajustes.
+Built in. What is on Netflix in Canada, and Netflix originals. Needs your TMDB key. ||| Intégré. Ce qui est sur Netflix au Canada et les originaux Netflix. Nécessite votre clé TMDB. ||| Integrado. Lo que hay en Netflix en Canadá y los originales de Netflix. Requiere tu clave TMDB.
+Built-in sample: free, openly licensed short films. ||| Exemple intégré : courts métrages gratuits sous licence libre. ||| Ejemplo integrado: cortometrajes gratuitos con licencia abierta.
+Calculating… ||| Calcul… ||| Calculando…
+Can be 10 GB or more ||| Peut dépasser 10 Go ||| Puede ser de 10 GB o más
+Can't reach the server. Check your connection. ||| Impossible de joindre le serveur. Vérifiez votre connexion. ||| No se puede conectar con el servidor. Revisa tu conexión.
+Canada ||| Canada ||| Canadá
+Cancel ||| Annuler ||| Cancelar
+Canceled ||| Annulée ||| Cancelada
+Cancelled ||| Annulée ||| Cancelada
+Cars collection ||| Collection Cars ||| Colección Cars
+Cast ||| Distribution ||| Reparto
+Cast & crew ||| Distribution et équipe ||| Reparto y equipo
+Catalog addons ||| Addons de catalogue ||| Addons de catálogo
+Catalog order ||| Ordre du catalogue ||| Orden del catálogo
+Catalogs ||| Catalogues ||| Catálogos
+Catalogs, streams and subtitles come from the addons you installed:~ ||| Les catalogues, les sources et les sous-titres viennent des addons installés :~ ||| Los catálogos, las fuentes y los subtítulos vienen de los addons que instalaste:~
+Caught up ||| À jour ||| Al día
+Change password ||| Changer le mot de passe ||| Cambiar la contraseña
+Change picture ||| Changer l’image ||| Cambiar la imagen
+Channels ||| Chaînes ||| Canales
+Check ||| Vérifier ||| Comprobar
+Check failed:~ ||| Échec de la vérification :~ ||| Falló la comprobación:~
+Check for updates ||| Rechercher des mises à jour ||| Buscar actualizaciones
+Check now ||| Vérifier maintenant ||| Comprobar ahora
+Check your TMDB key in Settings, or try again in a moment. ||| Vérifiez votre clé TMDB dans les Paramètres, ou réessayez dans un instant. ||| Revisa tu clave TMDB en Ajustes o vuelve a intentarlo en un momento.
+Checking… ||| Vérification… ||| Comprobando…
+Chinese ||| Chinois ||| Chino
+Choose a 4-digit PIN ||| Choisissez un NIP à 4 chiffres ||| Elige un PIN de 4 dígitos
+Choose a list of addons, then Install the ones you want. ||| Choisissez une liste d’addons, puis installez ceux que vous voulez. ||| Elige una lista de addons y luego instala los que quieras.
+Choose a picture ||| Choisir une image ||| Elegir una imagen
+Choose a season ||| Choisir une saison ||| Elegir una temporada
+Choose a source myself ||| Choisir la source moi-même ||| Elegir la fuente yo mismo
+Choose another ||| Choisir autre chose ||| Elegir otra
+Choose another source ||| Choisir une autre source ||| Elegir otra fuente
+Choose file ||| Choisir un fichier ||| Elegir archivo
+Chooses the best source using your audio language, preferred quality and past playback. You can still pick one manually from any title ||| Choisit la meilleure source selon votre langue audio, la qualité préférée et ce qui a déjà fonctionné. Vous pouvez toujours en choisir une vous-même sur chaque titre ||| Elige la mejor fuente según tu idioma de audio, la calidad preferida y lo que funcionó antes. Igual puedes elegir una manualmente en cualquier título
+Cinema ||| Cinéma ||| Cine
+Classics ||| Classiques ||| Clásicos
+Clear ||| Effacer ||| Borrar
+Cleared ||| Effacé ||| Borrado
+Clearing the cache… ||| Vidage du cache… ||| Vaciando la caché…
+Clears the cache and starts Streamlet again. Profiles, lists and settings stay ||| Vide le cache et redémarre Streamlet. Les profils, les listes et les paramètres sont conservés ||| Vacía la caché y reinicia Streamlet. Los perfiles, las listas y los ajustes se conservan
+Close ||| Fermer ||| Cerrar
+Close Streamlet? ||| Fermer Streamlet? ||| ¿Cerrar Streamlet?
+Close app ||| Fermer l’app ||| Cerrar la app
+Cloud sync isn't available right now (offline?). The app still works on this device. ||| La synchronisation n’est pas disponible pour l’instant (hors ligne?). L’app fonctionne toujours sur cet appareil. ||| La sincronización no está disponible ahora (¿sin conexión?). La app sigue funcionando en este dispositivo.
+Colors ||| Couleurs ||| Colores
+Comedy ||| Comédie ||| Comedia
+Confirm Install in the window that opened. ||| Confirmez l’installation dans la fenêtre qui s’est ouverte. ||| Confirma la instalación en la ventana que se abrió.
+Content ||| Contenu ||| Contenido
+Continue ||| Continuer ||| Continuar
+Continue watching ||| Reprendre ||| Seguir viendo
+Continue watching and picks use what you watched in every space ||| Reprendre et les suggestions utilisent ce que vous avez regardé dans tous les espaces ||| Seguir viendo y las sugerencias usan lo que viste en todos los espacios
+Continue with Google ||| Continuer avec Google ||| Continuar con Google
+Continue without an account ||| Continuer sans compte ||| Continuar sin cuenta
+Copied ||| Copié ||| Copiado
+Copy ||| Copier ||| Copiar
+Copy addons as the sign-in pack ||| Copier les addons comme pack de connexion ||| Copiar los addons como paquete de inicio
+Copy link ||| Copier le lien ||| Copiar enlace
+Could not install. ||| Installation impossible. ||| No se pudo instalar.
+Could not open the app. ||| Impossible d’ouvrir l’app. ||| No se pudo abrir la app.
+Could not open the sign-in window ||| Impossible d’ouvrir la fenêtre de connexion ||| No se pudo abrir la ventana de inicio de sesión
+Could not reach GitHub. ||| Impossible de joindre GitHub. ||| No se pudo conectar con GitHub.
+Could not reach TMDB ||| Impossible de joindre TMDB ||| No se pudo conectar con TMDB
+Couldn't check. ||| Vérification impossible. ||| No se pudo comprobar.
+Couldn't delete the account:~ ||| Impossible de supprimer le compte :~ ||| No se pudo eliminar la cuenta:~
+Couldn't download:~ ||| Téléchargement impossible :~ ||| No se pudo descargar:~
+Couldn't load New & Hot ||| Impossible de charger les Nouveautés ||| No se pudieron cargar las Novedades
+Couldn't load its options right now ||| Impossible de charger ses options pour l’instant ||| No se pudieron cargar sus opciones ahora
+Couldn't load that subtitle:~ ||| Impossible de charger ce sous-titre :~ ||| No se pudo cargar ese subtítulo:~
+Couldn't load this addon yet (offline?). It will retry on the next sync. ||| Impossible de charger cet addon pour l’instant (hors ligne?). Nouvel essai à la prochaine synchronisation. ||| No se pudo cargar este addon todavía (¿sin conexión?). Se reintentará en la próxima sincronización.
+Couldn't load this list:~ ||| Impossible de charger cette liste :~ ||| No se pudo cargar esta lista:~
+Couldn't load this show right now ||| Impossible de charger cette série pour l’instant ||| No se pudo cargar esta serie ahora
+Couldn't load yet. It will retry. ||| Pas encore chargé. Nouvel essai bientôt. ||| Aún no se pudo cargar. Se reintentará.
+Couldn't load:~ ||| Chargement impossible :~ ||| No se pudo cargar:~
+Couldn't open it right now ||| Impossible de l’ouvrir pour l’instant ||| No se pudo abrir ahora
+Couldn't play that stream. ||| Impossible de lire cette source. ||| No se pudo reproducir esa fuente.
+Couldn't reach Real-Debrid ||| Impossible de joindre Real-Debrid ||| No se pudo conectar con Real-Debrid
+Couldn't reach TMDB. Check the connection, or skip for now. ||| Impossible de joindre TMDB. Vérifiez la connexion, ou passez pour l’instant. ||| No se pudo conectar con TMDB. Revisa la conexión u omítelo por ahora.
+Couldn't send it:~ ||| Envoi impossible :~ ||| No se pudo enviar:~
+Couldn't start the native player:~ ||| Impossible de démarrer le lecteur :~ ||| No se pudo iniciar el reproductor:~
+Couldn't start:~ ||| Démarrage impossible :~ ||| No se pudo iniciar:~
+Create ||| Créer ||| Crear
+Create account ||| Créer un compte ||| Crear cuenta
+Create profile ||| Créer le profil ||| Crear perfil
+Credits ||| Crédits ||| Créditos
+Crime ||| Crime ||| Crimen
+Delete ||| Supprimer ||| Eliminar
+Delete account ||| Supprimer le compte ||| Eliminar la cuenta
+Delete all ||| Tout supprimer ||| Eliminar todo
+Delete space ||| Supprimer l’espace ||| Eliminar el espacio
+Deleted ||| Supprimé ||| Eliminado
+Deleted~ ||| Supprimé :~ ||| Eliminado:~
+Deleting… ||| Suppression… ||| Eliminando…
+Details ||| Détails ||| Detalles
+Developer ||| Développeur ||| Desarrollador
+Device ||| Appareil ||| Dispositivo
+Diagnostics ||| Diagnostic ||| Diagnóstico
+Director ||| Réalisation ||| Dirección
+Documentary ||| Documentaire ||| Documental
+Done ||| Terminé ||| Listo
+Doodle people ||| Gribouillis ||| Garabatos
+Download ||| Télécharger ||| Descargar
+Download~ ||| Télécharger~ ||| Descargar~
+Download episode ||| Télécharger l’épisode ||| Descargar el episodio
+Download movies and episodes from their pages to watch them without a connection. ||| Téléchargez des films et des épisodes depuis leur page pour les regarder sans connexion. ||| Descarga películas y episodios desde su página para verlos sin conexión.
+Download on Wi-Fi only ||| Télécharger en Wi-Fi seulement ||| Descargar solo con Wi-Fi
+Download this season ||| Télécharger cette saison ||| Descargar esta temporada
+Downloaded ||| Téléchargé ||| Descargado
+Downloaded. Press Install. ||| Téléchargé. Appuyez sur Installer. ||| Descargado. Presiona Instalar.
+Downloading~ ||| Téléchargement :~ ||| Descargando~
+Downloads ||| Téléchargements ||| Descargas
+Downloads use any connection, mobile data included. ||| Les téléchargements utilisent toute connexion, y compris les données mobiles. ||| Las descargas usan cualquier conexión, incluidos los datos móviles.
+Drama ||| Drame ||| Drama
+Dutch ||| Néerlandais ||| Neerlandés
+Each space can bring its own colors, or keep one look everywhere ||| Chaque espace peut avoir ses propres couleurs, ou garder le même style partout ||| Cada espacio puede tener sus propios colores o mantener el mismo estilo en todas partes
+Edit ||| Modifier ||| Editar
+Edit profile ||| Modifier le profil ||| Editar perfil
+Edit space ||| Modifier l’espace ||| Editar espacio
+Edit spaces ||| Modifier les espaces ||| Editar espacios
+Email ||| Courriel ||| Correo
+Emoji ||| Émoji ||| Emoji
+Ended ||| Terminée ||| Finalizada
+English ||| Anglais ||| Inglés
+English (default) ||| Anglais (par défaut) ||| Inglés (predeterminado)
+Enter it again ||| Entrez-le de nouveau ||| Ingrésalo otra vez
+Episode order ||| Ordre des épisodes ||| Orden de los episodios
+Episodes ||| Épisodes ||| Episodios
+Every aired episode of this season is already downloaded ||| Tous les épisodes diffusés de cette saison sont déjà téléchargés ||| Todos los episodios emitidos de esta temporada ya están descargados
+Everyone ||| Tout le monde ||| Todos
+Everyone's watching ||| Tout le monde regarde ||| Todos están viendo
+Everything: movies and shows ||| Tout : films et séries ||| Todo: películas y series
+Failed ||| Échec ||| Falló
+Failed sources, logs and recent lookups ||| Sources en échec, journaux et recherches récentes ||| Fuentes fallidas, registros y búsquedas recientes
+Failed. ||| Échec. ||| Falló.
+Family ||| Famille ||| Familia
+Family movies ||| Films familiaux ||| Películas familiares
+Family movies and cartoons ||| Films familiaux et dessins animés ||| Películas familiares y caricaturas
+Family movies rated G and PG, cartoons and kids shows. Search only finds kids titles. ||| Films familiaux classés G et PG, dessins animés et émissions jeunesse. La recherche ne trouve que des titres pour enfants. ||| Películas familiares G y PG, caricaturas y series infantiles. La búsqueda solo encuentra títulos infantiles.
+Fantasy ||| Fantastique ||| Fantasía
+Featured ||| À la une ||| Destacado
+Fewer means a shorter list ||| Moins = une liste plus courte ||| Menos = una lista más corta
+Filters ||| Filtres ||| Filtros
+Find more addons ||| Trouver d’autres addons ||| Buscar más addons
+Finding a source… ||| Recherche d’une source… ||| Buscando una fuente…
+Finding similar titles… ||| Recherche de titres semblables… ||| Buscando títulos similares…
+Finish ||| Terminer ||| Terminar
+Follow each space ||| Suivre chaque espace ||| Según cada espacio
+For every profile on this account ||| Pour chaque profil de ce compte ||| Para cada perfil de esta cuenta
+For example anime: Japanese audio with English subtitles. ||| Par exemple l’anime : audio japonais avec sous-titres anglais. ||| Por ejemplo, anime: audio japonés con subtítulos en inglés.
+For kids ||| Pour les enfants ||| Para niños
+For you ||| Pour vous ||| Para ti
+Forget ||| Oublier ||| Olvidar
+Forgot password? ||| Mot de passe oublié? ||| ¿Olvidaste tu contraseña?
+France ||| France ||| Francia
+French ||| Français ||| Francés
+From~ ||| De~ ||| De~
+Frosted-glass effect. Disable to improve performance on slower devices ||| Effet de verre dépoli. Désactivez-le pour de meilleures performances sur les appareils plus lents ||| Efecto de vidrio esmerilado. Desactívalo para mejorar el rendimiento en dispositivos lentos
+Full backup ||| Sauvegarde complète ||| Copia completa
+Full backup saved ||| Sauvegarde complète enregistrée ||| Copia completa guardada
+Full movie ||| Film complet ||| Película completa
+Fullscreen not available here. ||| Plein écran non disponible ici. ||| La pantalla completa no está disponible aquí.
+Fully applies the next time the app starts ||| S’applique entièrement au prochain démarrage de l’app ||| Se aplica por completo la próxima vez que se abra la app
+General ||| Général ||| General
+Genres ||| Genres ||| Géneros
+Genres you like ||| Genres que vous aimez ||| Géneros que te gustan
+German ||| Allemand ||| Alemán
+Germany ||| Allemagne ||| Alemania
+Getting the download ready… ||| Préparation du téléchargement… ||| Preparando la descarga…
+Getting your rows ready ||| Préparation de vos rangées ||| Preparando tus filas
+Give it a name. ||| Donnez-lui un nom. ||| Ponle un nombre.
+Glass blur ||| Flou de verre ||| Desenfoque de vidrio
+Greek ||| Grec ||| Griego
+Group addons with their own colors and settings ||| Regroupez des addons avec leurs propres couleurs et paramètres ||| Agrupa addons con sus propios colores y ajustes
+HDR / Dolby Vision ||| HDR / Dolby Vision ||| HDR / Dolby Vision
+Hardware decoding ||| Décodage matériel ||| Decodificación por hardware
+Help ||| Aide ||| Ayuda
+Hidden ||| Masqué ||| Oculto
+Hidden for~ ||| Masqué pour~ ||| Oculto para~
+Hidden gems ||| Perles cachées ||| Joyas ocultas
+Hide genres ||| Masquer des genres ||| Ocultar géneros
+Hide qualities ||| Masquer des qualités ||| Ocultar calidades
+Hide titles rated below this. Titles without a rating stay ||| Masquer les titres notés sous ce seuil. Les titres sans note restent ||| Ocultar los títulos con menor calificación. Los títulos sin calificación se quedan
+Hindi ||| Hindi ||| Hindi
+History ||| Historique ||| Historial
+History from all spaces ||| Historique de tous les espaces ||| Historial de todos los espacios
+Home ||| Accueil ||| Inicio
+Home rows ||| Rangées de l’accueil ||| Filas de inicio
+Home, Movies, Shows and genre tiles ||| Accueil, Films, Séries et tuiles de genres ||| Inicio, Películas, Series y mosaicos de géneros
+Horror ||| Horreur ||| Terror
+How ||| Comment ||| Cómo
+ICI TOU.TV account ||| Compte ICI TOU.TV ||| Cuenta de ICI TOU.TV
+ICI TOU.TV app ||| App ICI TOU.TV ||| App de ICI TOU.TV
+Icon ||| Icône ||| Ícono
+Import ||| Importer ||| Importar
+Import Netflix history ||| Importer l’historique Netflix ||| Importar el historial de Netflix
+Import from Netflix ||| Importer depuis Netflix ||| Importar de Netflix
+Import ticked ||| Importer la sélection ||| Importar lo marcado
+Improves performance and reduces heat. Disable only if the video appears distorted ||| Améliore les performances et réduit la chaleur. Désactivez seulement si l’image est déformée ||| Mejora el rendimiento y reduce el calor. Desactívalo solo si la imagen se ve distorsionada
+In Production ||| En production ||| En producción
+In production ||| En production ||| En producción
+In progress ||| En cours ||| En curso
+In theaters ||| En salle ||| En cines
+In watchlist ||| Dans ma liste ||| En mi lista
+Inactivity time before the screensaver starts ||| Temps d’inactivité avant l’économiseur d’écran ||| Tiempo de inactividad antes del protector de pantalla
+Include every installed addon, not only those in the current space. Returns more results ||| Inclure tous les addons installés, pas seulement ceux de l’espace actuel. Donne plus de résultats ||| Incluir todos los addons instalados, no solo los del espacio actual. Da más resultados
+Include upcoming and in-theater titles that cannot be played yet ||| Inclure les titres à venir et en salle qui ne peuvent pas encore être lus ||| Incluir los títulos próximos y en cines que aún no se pueden ver
+Incredibles collection ||| Collection Les Indestructibles ||| Colección Los Increíbles
+Info ||| Info ||| Info
+Install ||| Installer ||| Instalar
+Install an addon ||| Installer un addon ||| Instalar un addon
+Install the Streamlet addon pack? ||| Installer le pack d’addons Streamlet? ||| ¿Instalar el paquete de addons de Streamlet?
+Install update ||| Installer la mise à jour ||| Instalar la actualización
+Install, remove and reorder the sources for your catalogs and streams ||| Installez, retirez et réordonnez les sources de vos catalogues et de vos vidéos ||| Instala, quita y reordena las fuentes de tus catálogos y videos
+Installed ||| Installé ||| Instalado
+Installed~ ||| Installé :~ ||| Instalado:~
+Installed web app ||| App web installée ||| App web instalada
+Installed ✓ ||| Installé ✓ ||| Instalado ✓
+Installing… ||| Installation… ||| Instalando…
+Ireland ||| Irlande ||| Irlanda
+Italian ||| Italien ||| Italiano
+Italy ||| Italie ||| Italia
+Japan ||| Japon ||| Japón
+Japanese ||| Japonais ||| Japonés
+Just released ||| Tout juste sorti ||| Recién estrenado
+KIDS ||| ENFANTS ||| NIÑOS
+Keep at least one profile. ||| Gardez au moins un profil. ||| Conserva al menos un perfil.
+Keep at least one source ||| Gardez au moins une source ||| Conserva al menos una fuente
+Keep at least one space ||| Gardez au moins un espace ||| Conserva al menos un espacio
+Keep at least one space visible ||| Gardez au moins un espace visible ||| Deja al menos un espacio visible
+Keep at least one space. ||| Gardez au moins un espace. ||| Conserva al menos un espacio.
+Kept so Home opens at once. Loaded again as needed ||| Conservé pour que l’accueil s’ouvre tout de suite. Rechargé au besoin ||| Se guarda para que Inicio abra al instante. Se vuelve a cargar cuando hace falta
+Kids ||| Enfants ||| Niños
+Kids profile ||| Profil enfant ||| Perfil infantil
+Kids profiles can open this space ||| Les profils enfants peuvent ouvrir cet espace ||| Los perfiles infantiles pueden abrir este espacio
+Kids shows ||| Émissions jeunesse ||| Series infantiles
+Korean ||| Coréen ||| Coreano
+Language ||| Langue ||| Idioma
+Language first ||| Langue d’abord ||| Idioma primero
+Language in this space ||| Langue dans cet espace ||| Idioma en este espacio
+Language of TMDB titles, descriptions and artwork. Other addons use their own ||| Langue des titres, résumés et visuels de TMDB. Les autres addons utilisent la leur ||| Idioma de los títulos, descripciones e imágenes de TMDB. Los demás addons usan el suyo
+Largest file ||| Plus gros fichier ||| Archivo más grande
+Last checked~ ||| Dernière vérification :~ ||| Última comprobación:~
+Last space you used ||| Dernier espace utilisé ||| Último espacio usado
+Last used ||| Dernier utilisé ||| Último usado
+Later ||| Plus tard ||| Más tarde
+Leave all off to use every installed addon. ||| Laissez tout désactivé pour utiliser tous les addons installés. ||| Deja todo desactivado para usar todos los addons instalados.
+Length ||| Durée ||| Duración
+Less details ||| Moins de détails ||| Menos detalles
+Like ||| J’aime ||| Me gusta
+Liked. You will get more like this on Home ||| Aimé. Vous verrez plus de titres semblables à l’accueil ||| Te gustó. Verás más títulos así en Inicio
+Link (includes your settings, and any private keys) ||| Lien (comprend vos réglages et toute clé privée) ||| Enlace (incluye tus ajustes y cualquier clave privada)
+Link copied ||| Lien copié ||| Enlace copiado
+Link to a list (JSON) ||| Lien vers une liste (JSON) ||| Enlace a una lista (JSON)
+Live-action remakes ||| Remakes en prises de vue réelles ||| Remakes de acción real
+Loading ||| Chargement ||| Cargando
+Loading~ ||| Chargement :~ ||| Cargando~
+Loading sources… ||| Chargement des sources… ||| Cargando fuentes…
+Loading… ||| Chargement… ||| Cargando…
+Look, sounds, language, playback, player and storage on this device ||| Apparence, sons, langue, lecture, lecteur et stockage sur cet appareil ||| Apariencia, sonidos, idioma, reproducción, reproductor y almacenamiento en este dispositivo
+Looking for shows you might like… ||| Recherche de séries qui pourraient vous plaire… ||| Buscando series que te podrían gustar…
+Looking for titles you might like… ||| Recherche de titres qui pourraient vous plaire… ||| Buscando títulos que te podrían gustar…

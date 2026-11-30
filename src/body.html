@@ -65,8 +65,8 @@
 <label class="row2"><span class="rt">Navigation sounds<small>Subtle sounds when navigating and selecting</small></span><input type="checkbox" id="setSnd"></label>
 <label class="row2" id="rowSaver" hidden><span class="rt">Screensaver<small>Shows a moving Streamlet logo on a black screen after a period of inactivity</small></span><input type="checkbox" id="setSaver"></label>
 <div class="row2" id="rowSaverMin" hidden><span class="rt">Screensaver delay<small>Inactivity time before the screensaver starts</small></span><select id="setSaverMin" class="sel"></select></div></div></div>
-<div class="sgrp"><h3 class="sgh">Language</h3><div class="addon"><div class="row2"><span class="rt">Titles and descriptions<small>Language of TMDB titles, descriptions and artwork. Other addons use their own</small></span><select id="setMetaLang" class="sel"></select></div>
-<div class="row2"><span class="rt">Region<small>Release dates and streaming services for your country</small></span><select id="setRegion" class="sel"></select></div></div><p class="gnote">The app itself is in English.</p></div>
+<div class="sgrp"><h3 class="sgh">Language</h3><div class="addon"><div class="row2"><span class="rt">App language<small>Menus, settings and messages, on this device. Each profile can choose its own in Edit profile</small></span><select id="setAppLang" class="sel"></select></div><div class="row2"><span class="rt">Titles and descriptions<small>Language of TMDB titles, descriptions and artwork. Other addons use their own</small></span><select id="setMetaLang" class="sel"></select></div>
+<div class="row2"><span class="rt">Region<small>Release dates and streaming services for your country</small></span><select id="setRegion" class="sel"></select></div></div></div>
 <div class="sgrp"><h3 class="sgh">Search</h3><div class="addon"><label class="row2"><span class="rt">Search all addons<small>Include every installed addon, not only those in the current space. Returns more results</small></span><input type="checkbox" id="setSrchAll"></label></div></div>
 </div>
 <div class="setcat" data-cat="spaces" hidden>
@@ -92,7 +92,7 @@
 <div class="row2" id="rowStartSp"><span class="rt">Space to open<small>Opened at start when "A specific space" is chosen</small></span><select id="setStartSp" class="sel"></select></div></div></div>
 <div class="sgrp"><h3 class="sgh">Playback</h3><div class="addon"><label class="row2"><span class="rt">Remember my source per show<small>Next episodes start from the same kind of source you picked: group, quality and addon</small></span><input type="checkbox" id="setRemSrc"></label>
 <label class="row2"><span class="rt">Resume where you left off<small>When off, titles always start from the beginning</small></span><input type="checkbox" id="setResume"></label></div></div>
-<div class="sgrp"><h3 class="sgh">Subtitles and audio</h3><div class="addon"><div class="row2"><span class="rt">Subtitles<small>Preferred subtitle language</small></span><select id="setSub" class="sel"></select></div>
+<div class="sgrp"><h3 class="sgh">Language and audio</h3><div class="addon"><div class="row2"><span class="rt">Language<small>This profile’s language for menus, titles, descriptions and posters</small></span><select id="setPLang" class="sel"></select></div><div class="row2"><span class="rt">Subtitles<small>Preferred subtitle language</small></span><select id="setSub" class="sel"></select></div>
 <div class="row2"><span class="rt">Audio<small>Preferred audio language when a stream offers several tracks</small></span><select id="setAud" class="sel"></select></div></div><p class="gnote">Subtitles come from your subtitle addons, such as OpenSubtitles. A space can use its own subtitle language (Spaces > Edit).</p></div>
 </div>
 <div class="setcat" data-cat="personal" hidden>

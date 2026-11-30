@@ -7,7 +7,7 @@ const SET_CATS = [['app', 'App settings'], ['pspaces', 'Spaces'], ['general', 'G
 /* the profile's own settings live in Edit profile (select the picture on the Profile page); the rest are on the Profile page itself */
 const PROFILE_CATS = ['pspaces', 'pstart', 'personal', 'content', 'notif'];
 /* where a setting lives: this profile (kept with the profile and synced with your account), or this device */
-const PROFILE_UI = new Set(['rows', 'minRate', 'hideG', 'langs', 'favG', 'nt', 'startup', 'startSpace', 'remSrc', 'resume', 'showUpcoming', 'hiddenSp', 'spOrder']);
+const PROFILE_UI = new Set(['lang', 'rows', 'minRate', 'hideG', 'langs', 'favG', 'nt', 'startup', 'startSpace', 'remSrc', 'resume', 'showUpcoming', 'hiddenSp', 'spOrder']);
 const spHidden = sp => { const l = uiGet().hiddenSp; return Array.isArray(l) ? l.includes(sp.id) : !!sp.hidden; };   // which spaces this profile sees on the spaces page
 const uiGet = () => { let p = {}; try { p = (settings && settings.ui) || {}; } catch {} return {...lsGet('streamlet.ui', {}), ...p}; };
 const uiSet = patch => {
@@ -18,7 +18,14 @@ const uiSet = patch => {
 };
 
 /* ---- small helpers used elsewhere ---- */
-const metaLang = () => uiGet().metaLang || '';
+const LANG_META = {en:'', fr:'fr-FR', es:'es-MX'};                       // the app language -> TMDB's language for titles, descriptions and artwork
+const effLang = () => { const u = uiGet(); return I18N_NAMES[u.lang] ? u.lang : I18N_NAMES[u.appLang] ? u.appLang : 'en'; };   // the profile's own, else this device's
+const metaLang = () => { const u = uiGet(); if (I18N_NAMES[u.lang]) return LANG_META[u.lang]; return u.metaLang || LANG_META[effLang()] || ''; };
+function langChanged(){                                                  // menus now; titles and rows as they load again
+  i18nSet(effLang());
+  try { tmMineMem.clear(); } catch {} try { if (typeof eoMem !== 'undefined') eoMem.clear(); } catch {}
+  try { if (!$('#home').hidden && cur) renderHome(); } catch {}
+}
 const spaceTheme = sp => { const t = uiGet().theme; return t && t !== 'space' && THEMES[t] ? t : sp ? sp.theme : 'ember'; };
 const rowOn = k => ((uiGet().rows || {})[k]) !== false;
 const rowCatOK = cat => { const id = String(cat.id || '').replace(/\.(m|s)$/, ''); return /^tm\.byw\d/.test(id) ? rowOn('byw') : id === 'tm.wl' ? rowOn('wl') : id === 'tm.rec' ? rowOn('rec') : true; };
@@ -183,11 +190,15 @@ function settingsPlus(){
   th.replaceChildren(h('option', {value:'space'}, 'Follow each space'), ...Object.entries(THEMES).map(([k, t]) => h('option', {value:k}, t.n || k)));
   th.value = u.theme && THEMES[u.theme] ? u.theme : 'space';
   th.onchange = () => { uiSet({theme:th.value}); applyTheme(spaceTheme(cur)); };
+  const al = $('#setAppLang');
+  al.replaceChildren(...Object.entries(I18N_NAMES).map(([v, n]) => h('option', {value:v, 'data-ni':''}, n)));
+  al.value = I18N_NAMES[u.appLang] ? u.appLang : 'en';
+  al.onchange = () => { uiSet({appLang:al.value}); langChanged(); };
   const ml = $('#setMetaLang');
-  ml.replaceChildren(...[['', 'English (default)'], ['fr-CA', 'Français (Canada)'], ['fr-FR', 'Français (France)'], ['es-ES', 'Español'], ['es-MX', 'Español (México)'], ['pt-BR', 'Português (Brasil)'],
+  ml.replaceChildren(...[['', 'Same as the app language'], ['en-US', 'English'], ['fr-CA', 'Français (Canada)'], ['fr-FR', 'Français (France)'], ['es-ES', 'Español'], ['es-MX', 'Español (México)'], ['pt-BR', 'Português (Brasil)'],
     ['de-DE', 'Deutsch'], ['it-IT', 'Italiano'], ['ja-JP', '日本語'], ['ko-KR', '한국어']].map(([v, n]) => h('option', {value:v}, n)));
   ml.value = u.metaLang || '';
-  ml.onchange = () => { uiSet({metaLang:ml.value}); try { tmMineMem.clear(); } catch {} toast('Rows and title pages use it as they load'); };
+  ml.onchange = () => { uiSet({metaLang:ml.value}); langChanged(); toast('Rows and title pages use it as they load'); };
   const rg = $('#setRegion');
   rg.replaceChildren(...[['CA', 'Canada'], ['US', 'United States'], ['GB', 'United Kingdom'], ['FR', 'France'], ['BE', 'Belgium'], ['CH', 'Switzerland'], ['AU', 'Australia'], ['IE', 'Ireland'],
     ['NZ', 'New Zealand'], ['MX', 'Mexico'], ['ES', 'Spain'], ['DE', 'Germany'], ['IT', 'Italy'], ['BR', 'Brazil'], ['JP', 'Japan']].map(([v, n]) => h('option', {value:v}, n)));

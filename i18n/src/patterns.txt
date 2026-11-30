@@ -1,0 +1,29 @@
+^(\d+) episodes?$ ||| $1 épisode(s) ||| $1 episodio(s)
+^(\d+) saved$ ||| $1 enregistré(s) ||| $1 guardado(s)
+^(\d+) to watch$ ||| $1 à voir ||| $1 por ver
+^(.+) left$ ||| $1 restantes ||| quedan $1
+^Continue (S\d+:E\d+.*)$ ||| Reprendre $1 ||| Continuar $1
+^▶  Continue (S\d+:E\d+.*)$ ||| ▶  Reprendre $1 ||| ▶  Continuar $1
+^(\d+) genres? hidden$ ||| $1 genre(s) masqué(s) ||| $1 género(s) oculto(s)
+^(\d+) of 6 home rows on$ ||| $1 rangées sur 6 activées ||| $1 de 6 filas activadas
+^(\d+) installed · install, remove and reorder the sources for your catalogs and streams$ ||| $1 installés · installez, retirez et réordonnez les sources de vos catalogues et vidéos ||| $1 instalados · instala, quita y reordena las fuentes de tus catálogos y videos
+^(\d+) new notices?$ ||| $1 nouvel(s) avis ||| $1 aviso(s) nuevo(s)
+^Imported (\d+) episodes from (\d+) shows\.$ ||| $1 épisodes importés de $2 séries. ||| Se importaron $1 episodios de $2 series.
+^Link sent to (.+)\. Check your inbox and spam folder$ ||| Lien envoyé à $1. Vérifiez votre boîte de réception et vos pourriels ||| Enlace enviado a $1. Revisa tu bandeja de entrada y el correo no deseado
+^Switch to (.+) to change (.+)'s own settings\.$ ||| Passez à $1 pour changer ses propres paramètres. ||| Cambia a $1 para modificar sus propios ajustes.
+^Nothing matches "(.+)"\.$ ||| Aucun résultat pour « $1 ». ||| No hay coincidencias para «$1».
+^Show more \((\d+) left\)$ ||| Afficher plus ($1 restants) ||| Mostrar más (quedan $1)
+^Caught up: (\d+) episodes? marked$ ||| À jour : $1 épisode(s) marqué(s) ||| Al día: $1 episodio(s) marcado(s)
+^(\d+) of (\d+) episodes downloading\. See Downloads for the others$ ||| $1 sur $2 épisodes en téléchargement. Voir Téléchargements pour les autres ||| Descargando $1 de $2 episodios. Mira Descargas para los demás
+^Movie · (.+)$ ||| Film · $1 ||| Película · $1
+^Loading (.+)…$ ||| Chargement de $1… ||| Cargando $1…
+^Season (\d+): (.+)$ ||| Saison $1 : $2 ||| Temporada $1: $2
+^Sources are asked for IMDb's (S\d+ E[\d–]+) \(it numbers this show differently\)\.$ ||| Sources demandées pour l’épisode IMDb $1 (IMDb numérote cette série autrement). ||| Fuentes pedidas para el episodio de IMDb $1 (IMDb numera esta serie de otra forma).
+^Replace everything \((\d+) items\)\?$ ||| Tout remplacer ($1 éléments)? ||| ¿Reemplazar todo ($1 elementos)?
+^Works: (.+), premium for (\d+) more days?$ ||| Fonctionne : $1, premium encore $2 jour(s) ||| Funciona: $1, premium por $2 día(s) más
+^Works: (.+), but the account isn't premium$ ||| Fonctionne : $1, mais le compte n’est pas premium ||| Funciona: $1, pero la cuenta no es premium
+^✗ (.+) couldn't be installed\. Add it later from Addons\.$ ||| ✗ $1 n’a pas pu être installé. Ajoutez-le plus tard depuis Addons. ||| ✗ No se pudo instalar $1. Agrégalo más tarde desde Addons.
+^(.+) · sync, password, delete account$ ||| $1 · synchro, mot de passe, supprimer le compte ||| $1 · sincronización, contraseña, eliminar cuenta
+^All (\d+) sites Torrentio searches$ ||| Les $1 sites où Torrentio cherche ||| Los $1 sitios donde busca Torrentio
+^(\d+) in progress$ ||| $1 en cours ||| $1 en curso
+^(\d+) in watchlist$ ||| $1 dans ma liste ||| $1 en mi lista

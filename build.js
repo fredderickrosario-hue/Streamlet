@@ -10,6 +10,7 @@ const fs = require('fs');
 /* smaller pages load and parse faster (old Android TVs most of all): inline CSS and scripts are minified with esbuild when it's installed
    (npm i --no-save esbuild@0.24.2). Top-level names are kept, so nothing that calls them by name breaks */
 let esb = null; try { esb = require('esbuild'); } catch {}
+try { require('./tools/i18n.js')(__dirname); } catch (e) { console.warn('i18n: ' + e.message); }   // the translations (i18n/src -> i18n/fr.json, es.json)
 const mini = html => !esb ? html : html
   .replace(/<style>([\s\S]*?)<\/style>/g, (m, c) => '<style>' + esb.transformSync(c, {loader:'css', minify:true}).code.trim() + '</style>')
   .replace(/<script>([\s\S]*?)<\/script>/g, (m, c) => '<script>' + esb.transformSync(c, {loader:'js', minifyWhitespace:true, minifySyntax:true, minifyIdentifiers:true, target:'es2019', legalComments:'none'}).code.trim() + '</script>');

@@ -1,0 +1,236 @@
+TMDB API key ||| Clé API TMDB ||| Clave de API de TMDB
+TMDB data cleared ||| Données TMDB effacées ||| Datos de TMDB borrados
+TMDB fills your spaces with posters, rows and release dates. A key is free and takes about two minutes: ||| TMDB remplit vos espaces d’affiches, de rangées et de dates de sortie. Une clé est gratuite et prend environ deux minutes : ||| TMDB llena tus espacios con pósteres, filas y fechas de estreno. Una clave es gratis y toma unos dos minutos:
+TMDB key removed ||| Clé TMDB retirée ||| Clave TMDB quitada
+TMDB key saved ||| Clé TMDB enregistrée ||| Clave TMDB guardada
+TMDB key set ||| Clé TMDB définie ||| Clave TMDB configurada
+TMDB key works ||| La clé TMDB fonctionne ||| La clave TMDB funciona
+TMDB list ||| Liste TMDB ||| Lista de TMDB
+TMDB order ||| Ordre TMDB ||| Orden de TMDB
+TMDB rejected that key ||| TMDB a refusé cette clé ||| TMDB rechazó esa clave
+TMDB rejected that key. Copy the "API Key", not the long "Read Access Token". ||| TMDB a refusé cette clé. Copiez la « API Key », pas le long « Read Access Token ». ||| TMDB rechazó esa clave. Copia la «API Key», no el largo «Read Access Token».
+Tap again (clears this device) ||| Appuyez encore (efface cet appareil) ||| Toca otra vez (borra este dispositivo)
+Tap again to delete ||| Appuyez encore pour supprimer ||| Toca otra vez para eliminar
+Tap again to remove ||| Appuyez encore pour retirer ||| Toca otra vez para quitar
+Tell me about ||| M’aviser pour ||| Avisarme de
+Temporary data ||| Données temporaires ||| Datos temporales
+That didn't come through. Send it again from your phone. ||| Ce n’est pas passé. Renvoyez-le depuis votre téléphone. ||| No llegó. Envíalo de nuevo desde tu teléfono.
+That didn't come through. Try again from your phone. ||| Ce n’est pas passé. Réessayez depuis votre téléphone. ||| No llegó. Inténtalo de nuevo desde tu teléfono.
+That doesn't look like a valid addon manifest. ||| Ça ne ressemble pas à un manifeste d’addon valide. ||| Eso no parece un manifiesto de addon válido.
+That email already has an account. Choose "Sign in". ||| Ce courriel a déjà un compte. Choisissez « Se connecter ». ||| Ese correo ya tiene una cuenta. Elige «Iniciar sesión».
+That email doesn't look right. ||| Ce courriel ne semble pas valide. ||| Ese correo no parece correcto.
+That file is empty ||| Ce fichier est vide ||| Ese archivo está vacío
+That file isn't a picture Streamlet can open. ||| Ce fichier n’est pas une image que Streamlet peut ouvrir. ||| Ese archivo no es una imagen que Streamlet pueda abrir.
+That is not a Streamlet backup ||| Ce n’est pas une sauvegarde Streamlet ||| Esa no es una copia de Streamlet
+That link is already installed. Change the settings first (edit the link, or use the settings page), then save as a copy. ||| Ce lien est déjà installé. Changez d’abord les réglages (modifiez le lien ou utilisez la page de réglages), puis enregistrez comme copie. ||| Ese enlace ya está instalado. Primero cambia los ajustes (edita el enlace o usa la página de ajustes) y luego guárdalo como copia.
+That source failed. Pick another one. ||| Cette source a échoué. Choisissez-en une autre. ||| Esa fuente falló. Elige otra.
+That title is no longer in Continue watching ||| Ce titre n’est plus dans Reprendre ||| Ese título ya no está en Seguir viendo
+The Kids space needs a TMDB key in Settings to show titles ||| L’espace Enfants a besoin d’une clé TMDB dans les Paramètres pour afficher des titres ||| El espacio Niños necesita una clave TMDB en Ajustes para mostrar títulos
+The PINs didn't match. Try again. ||| Les NIP ne correspondent pas. Réessayez. ||| Los PIN no coinciden. Inténtalo de nuevo.
+The code expired. Cancel and try again. ||| Le code a expiré. Annulez et réessayez. ||| El código venció. Cancela e inténtalo de nuevo.
+The code expired. Select the picture button again for a new one. ||| Le code a expiré. Sélectionnez de nouveau le bouton d’image pour en obtenir un nouveau. ||| El código venció. Selecciona otra vez el botón de imagen para obtener uno nuevo.
+The large banner at the top of Home ||| La grande bannière en haut de l’accueil ||| El banner grande arriba en Inicio
+The order Torrentio lists them in ||| L’ordre de Torrentio ||| El orden de Torrentio
+The sites Torrentio searches ||| Les sites où Torrentio cherche ||| Los sitios donde busca Torrentio
+Theme ||| Thème ||| Tema
+These apply right away, only to this profile, and sync with it. ||| Ces réglages s’appliquent tout de suite, seulement à ce profil, et se synchronisent avec lui. ||| Estos ajustes se aplican de inmediato, solo a este perfil, y se sincronizan con él.
+This cannot be undone. Select Delete again to confirm ||| C’est irréversible. Sélectionnez de nouveau Supprimer pour confirmer ||| No se puede deshacer. Selecciona Eliminar otra vez para confirmar
+This device only ||| Cet appareil seulement ||| Solo este dispositivo
+This stream type is not supported. ||| Ce type de source n’est pas pris en charge. ||| Este tipo de fuente no es compatible.
+Thriller ||| Suspense ||| Suspenso
+Timed out ||| Délai dépassé ||| Tiempo agotado
+Titles and descriptions ||| Titres et résumés ||| Títulos y descripciones
+Titles in these genres are left out of rows and search ||| Les titres de ces genres sont exclus des rangées et de la recherche ||| Los títulos de estos géneros se excluyen de las filas y la búsqueda
+Titles you started and the next episode of shows you follow ||| Les titres commencés et le prochain épisode des séries suivies ||| Los títulos que empezaste y el siguiente episodio de las series que sigues
+Too many tries. Wait a minute. ||| Trop d’essais. Attendez une minute. ||| Demasiados intentos. Espera un minuto.
+Top 10 movies today ||| Top 10 des films aujourd’hui ||| Top 10 de películas hoy
+Top 10 shows today ||| Top 10 des séries aujourd’hui ||| Top 10 de series hoy
+Top rated ||| Les mieux notés ||| Mejor valorados
+Top rated movies ||| Films les mieux notés ||| Películas mejor valoradas
+Top rated on Netflix ||| Les mieux notés sur Netflix ||| Mejor valorados en Netflix
+Top rated shows ||| Séries les mieux notées ||| Series mejor valoradas
+Top rated shows on Netflix ||| Séries les mieux notées sur Netflix ||| Series mejor valoradas en Netflix
+Torrentio installed ||| Torrentio installé ||| Torrentio instalado
+Torrentio is back to its defaults ||| Torrentio est revenu à ses réglages par défaut ||| Torrentio volvió a sus valores predeterminados
+Torrentio is not installed. ||| Torrentio n’est pas installé. ||| Torrentio no está instalado.
+Torrentio is removed ||| Torrentio est retiré ||| Torrentio fue quitado
+Torrentio plays through Real-Debrid. ||| Torrentio lit par Real-Debrid. ||| Torrentio reproduce a través de Real-Debrid.
+Torrentio with Real-Debrid ||| Torrentio avec Real-Debrid ||| Torrentio con Real-Debrid
+Torrentio without Real-Debrid ||| Torrentio sans Real-Debrid ||| Torrentio sin Real-Debrid
+Toy Story collection ||| Collection Histoire de jouets ||| Colección Toy Story
+Track~ ||| Piste~ ||| Pista~
+Trending movies ||| Films tendance ||| Películas en tendencia
+Trending shows ||| Séries tendance ||| Series en tendencia
+Trending this week ||| Tendance cette semaine ||| Tendencia esta semana
+Trending, popular and top rated movies and shows, with search. ||| Films et séries tendance, populaires et les mieux notés, avec recherche. ||| Películas y series en tendencia, populares y mejor valoradas, con búsqueda.
+Try again after watching a bit more. ||| Réessayez après avoir regardé un peu plus. ||| Inténtalo de nuevo después de ver un poco más.
+Trying the next source… ||| Essai de la source suivante… ||| Probando la siguiente fuente…
+Tunneled playback ||| Lecture en tunnel ||| Reproducción en túnel
+Turkish ||| Turc ||| Turco
+Type it on your phone ||| Tapez-le sur votre téléphone ||| Escríbelo en tu teléfono
+Type to search your addons. ||| Tapez pour chercher dans vos addons. ||| Escribe para buscar en tus addons.
+Type to search your addons. Recommendations appear here once you have watched something. ||| Tapez pour chercher dans vos addons. Des recommandations apparaissent ici dès que vous avez regardé quelque chose. ||| Escribe para buscar en tus addons. Las recomendaciones aparecen aquí cuando hayas visto algo.
+United Kingdom ||| Royaume-Uni ||| Reino Unido
+United States ||| États-Unis ||| Estados Unidos
+Unknown ||| Inconnu ||| Desconocido
+Unlike ||| Je n’aime plus ||| Ya no me gusta
+Upcoming ||| À venir ||| Próximamente
+Update available ||| Mise à jour disponible ||| Actualización disponible
+Update now ||| Mettre à jour ||| Actualizar ahora
+Upper limit for automatic source selection ||| Limite supérieure pour le choix automatique de la source ||| Límite superior para la selección automática de fuente
+Use Real-Debrid ||| Utiliser Real-Debrid ||| Usar Real-Debrid
+Use this picture ||| Utiliser cette image ||| Usar esta imagen
+Use your own picture ||| Utiliser votre propre image ||| Usar tu propia imagen
+Used for the Your genres row on Home ||| Utilisé pour la rangée Vos genres de l’accueil ||| Se usa en la fila Tus géneros de Inicio
+Usually 1–4 GB an episode ||| En général 1 à 4 Go par épisode ||| Normalmente 1–4 GB por episodio
+Verify ||| Vérifier ||| Verificar
+Version, credits and diagnostics ||| Version, crédits et diagnostic ||| Versión, créditos y diagnóstico
+Waiting for Wi-Fi ||| En attente du Wi-Fi ||| Esperando Wi-Fi
+Waiting for storage ||| En attente d’espace ||| Esperando espacio
+Waiting for your phone… ||| En attente de votre téléphone… ||| Esperando tu teléfono…
+Waiting to start ||| En attente ||| Esperando para empezar
+War ||| Guerre ||| Guerra
+War & Politics ||| Guerre et politique ||| Guerra y política
+Watch a few shows and suggestions based on them appear here. ||| Regardez quelques séries et des suggestions basées sur elles apparaîtront ici. ||| Mira algunas series y aquí aparecerán sugerencias basadas en ellas.
+Watch history backup ||| Sauvegarde de l’historique ||| Copia del historial
+Watched ||| Vu ||| Visto
+Watching ||| En cours ||| Viendo
+Watchlist ||| Ma liste ||| Mi lista
+Watchlist releases ||| Sorties de ma liste ||| Estrenos de mi lista
+We email you a link to choose a new password ||| Nous vous envoyons par courriel un lien pour choisir un nouveau mot de passe ||| Te enviamos por correo un enlace para elegir una contraseña nueva
+Web ||| Web ||| Web
+Welcome to Stream ||| Bienvenue sur Stream ||| Bienvenido a Stream
+Western ||| Western ||| Western
+What are we watching? ||| On regarde quoi? ||| ¿Qué vemos?
+What is on Netflix in Canada, and Netflix originals. ||| Ce qui est sur Netflix au Canada et les originaux Netflix. ||| Lo que hay en Netflix en Canadá y los originales de Netflix.
+What to show after choosing a profile ||| Ce qui s’affiche après avoir choisi un profil ||| Qué mostrar después de elegir un perfil
+What you watch shows up here, newest first. ||| Ce que vous regardez apparaît ici, du plus récent au plus ancien. ||| Lo que ves aparece aquí, lo más reciente primero.
+What's on Netflix in Canada ||| Sur Netflix au Canada ||| En Netflix en Canadá
+When off, downloads also use mobile data ||| Désactivé, les téléchargements utilisent aussi les données mobiles ||| Si está desactivado, las descargas también usan datos móviles
+When off, titles always start from the beginning ||| Désactivé, les titres commencent toujours au début ||| Si está desactivado, los títulos siempre empiezan desde el principio
+When the app opens ||| À l’ouverture de l’app ||| Al abrir la app
+When this profile opens ||| À l’ouverture de ce profil ||| Al abrir este perfil
+Which spaces this profile sees, and in what order. What is inside a space (addons, colors, icon) is shared by every profile: change it with Edit spaces on the spaces page. ||| Les espaces que voit ce profil, et dans quel ordre. Le contenu d’un espace (addons, couleurs, icône) est partagé par tous les profils : modifiez-le avec Modifier les espaces sur la page des espaces ||| Qué espacios ve este perfil y en qué orden. Lo que hay dentro de un espacio (addons, colores, ícono) lo comparten todos los perfiles: cámbialo con Editar espacios en la página de espacios
+Who's watching? ||| Qui regarde? ||| ¿Quién está viendo?
+Who’s watching ||| Qui regarde ||| Quién está viendo
+Wi-Fi only ||| Wi-Fi seulement ||| Solo Wi-Fi
+Without Real-Debrid, Torrentio lists torrents that Streamlet can't play. Turn on Real-Debrid to play them. ||| Sans Real-Debrid, Torrentio liste des torrents que Streamlet ne peut pas lire. Activez Real-Debrid pour les lire. ||| Sin Real-Debrid, Torrentio muestra torrents que Streamlet no puede reproducir. Activa Real-Debrid para reproducirlos.
+Writer ||| Scénario ||| Guion
+Wrong PIN. Try again. ||| Mauvais NIP. Réessayez. ||| PIN incorrecto. Inténtalo de nuevo.
+Wrong email or password. ||| Courriel ou mot de passe incorrect. ||| Correo o contraseña incorrectos.
+You are here ||| Vous êtes ici ||| Estás aquí
+You can close this tab. ||| Vous pouvez fermer cet onglet. ||| Puedes cerrar esta pestaña.
+You can update anytime from Settings. ||| Vous pouvez mettre à jour en tout temps dans les Paramètres. ||| Puedes actualizar cuando quieras desde Ajustes.
+You pick the source ||| Vous choisissez la source ||| Tú eliges la fuente
+You're all set ||| Tout est prêt ||| Todo listo
+You're at the very beginning, so going back again will close the app. ||| Vous êtes tout au début : revenir encore fermera l’app. ||| Estás al principio: si vuelves otra vez se cerrará la app.
+You're offline~ ||| Vous êtes hors ligne~ ||| Estás sin conexión~
+Your Real-Debrid files as a row on Home ||| Vos fichiers Real-Debrid en rangée à l’accueil ||| Tus archivos de Real-Debrid como fila en Inicio
+Your TMDB key ||| Votre clé TMDB ||| Tu clave TMDB
+Your addons don't have this one yet ||| Vos addons ne l’ont pas encore ||| Tus addons aún no lo tienen
+Your genres ||| Vos genres ||| Tus géneros
+Your installed addons have no browsable catalogs. ||| Vos addons installés n’ont aucun catalogue à parcourir. ||| Tus addons instalados no tienen catálogos para explorar.
+Your key also powers the TMDB addons, New & Hot and confirmed release dates. ||| Votre clé sert aussi aux addons TMDB, aux Nouveautés et aux dates de sortie confirmées. ||| Tu clave también activa los addons de TMDB, Novedades y las fechas de estreno confirmadas.
+Your next watch ||| À regarder ensuite ||| Lo siguiente para ver
+Your pick ||| Votre choix ||| Tu elección
+Your picture ||| Votre image ||| Tu imagen
+Your saved titles as a row (TMDB rows) ||| Vos titres enregistrés en rangée (rangées TMDB) ||| Tus títulos guardados como fila (filas de TMDB)
+Your spaces ||| Vos espaces ||| Tus espacios
+Your spaces page ||| Votre page d’espaces ||| Tu página de espacios
+Your watchlist ||| Votre liste ||| Tu lista
+Your watchlist is empty ||| Votre liste est vide ||| Tu lista está vacía
+a space ||| un espace ||| un espacio
+all languages ||| toutes les langues ||| todos los idiomas
+always from the start ||| toujours au début ||| siempre desde el principio
+any type ||| tout type ||| cualquier tipo
+best quality ||| meilleure qualité ||| mejor calidad
+built in ||| intégré ||| integrado
+none yet ||| aucun pour l’instant ||| aún ninguno
+resumes where you left off ||| reprend où vous étiez ||| continúa donde lo dejaste
+this profile ||| ce profil ||| este perfil
+up to 1080p ||| jusqu’à 1080p ||| hasta 1080p
+up to 4K ||| jusqu’à 4K ||| hasta 4K
+up to 720p ||| jusqu’à 720p ||| hasta 720p
+← Back ||| ← Retour ||| ← Atrás
+▶  Continue ||| ▶  Reprendre ||| ▶  Continuar
+▶  Play ||| ▶  Lecture ||| ▶  Reproducir
+▶  Trailer ||| ▶  Bande-annonce ||| ▶  Tráiler
+▶ Play ||| ▶ Lecture ||| ▶ Reproducir
+✕ Close ||| ✕ Fermer ||| ✕ Cerrar
+＋ Add an addon from a link ||| ＋ Ajouter un addon depuis un lien ||| ＋ Agregar un addon desde un enlace
+📱 From phone ||| 📱 Du téléphone ||| 📱 Desde el teléfono
+Play in TOU.TV’s player (signed in)\nThe remote: OK pause · ◀ ▶ 10 s · ▲ ▼ 1 min · Back closes ||| Lire dans le lecteur de TOU.TV (connecté)\nTélécommande : OK pause · ◀ ▶ 10 s · ▲ ▼ 1 min · Retour ferme ||| Reproducir en el reproductor de TOU.TV (con sesión)\nControl: OK pausa · ◀ ▶ 10 s · ▲ ▼ 1 min · Atrás cierra
+Pick the one your sources use: if episode titles and videos don't match, switch. ||| Choisissez celui de vos sources : si les titres d’épisodes et les vidéos ne correspondent pas, changez. ||| Elige el que usan tus fuentes: si los títulos de episodios y los videos no coinciden, cambia.
+Sources are asked for IMDb's S~ ||| Sources demandées pour l’épisode IMDb S~ ||| Fuentes pedidas para el episodio de IMDb S~
+Kids profiles ||| Profils enfants ||| Perfiles infantiles
+Rating ||| Note ||| Calificación
+Movies and shows ||| Films et séries ||| Películas y series
+Aired ||| Diffusion ||| Emisión
+Released ||| Sortie ||| Estreno
+Seasons ||| Saisons ||| Temporadas
+Episodes ||| Épisodes ||| Episodios
+Genres ||| Genres ||| Géneros
+Status ||| Statut ||| Estado
+About ||| À propos ||| Acerca de
+Up next ||| À suivre ||| A continuación
+Continue Watching ||| Reprendre ||| Seguir viendo
+Search all addons ||| Rechercher dans tous les addons ||| Buscar en todos los addons
+Mark watched ||| Marquer vu ||| Marcar visto
+Mark unwatched ||| Marquer non vu ||| Marcar no visto
+Season ||| Saison ||| Temporada
+Episode ||| Épisode ||| Episodio
+Episode~ ||| Épisode~ ||| Episodio~
+Movies & shows ||| Films et séries ||| Películas y series
+Popular ||| Populaire ||| Popular
+Newest ||| Plus récents ||| Más recientes
+Top rated ||| Les mieux notés ||| Mejor valorados
+A to Z ||| A à Z ||| A a Z
+Trailer ||| Bande-annonce ||| Tráiler
+Play trailer ||| Voir la bande-annonce ||| Ver tráiler
+Watchlist ||| Ma liste ||| Mi lista
+Liked ||| Aimé ||| Me gustó
+Seen ||| Vu ||| Visto
+Remove from list ||| Retirer de la liste ||| Quitar de la lista
+Add to list ||| Ajouter à la liste ||| Agregar a la lista
+Show more ||| Afficher plus ||| Mostrar más
+Show less ||| Afficher moins ||| Mostrar menos
+Language of the app ||| Langue de l’app ||| Idioma de la app
+App language ||| Langue de l’app ||| Idioma de la app
+Same as the app ||| Comme l’app ||| Igual que la app
+Same as the app language ||| Comme la langue de l’app ||| Igual que el idioma de la app
+Menus, settings and messages, on this device. Each profile can choose its own in Edit profile ||| Menus, paramètres et messages, sur cet appareil. Chaque profil peut choisir la sienne dans Modifier le profil ||| Menús, ajustes y mensajes, en este dispositivo. Cada perfil puede elegir el suyo en Editar perfil
+This profile’s language for menus, titles, descriptions and posters ||| Langue de ce profil pour les menus, titres, résumés et affiches ||| Idioma de este perfil para menús, títulos, descripciones y pósteres
+Language and audio ||| Langue et audio ||| Idioma y audio
+Changing the language… ||| Changement de langue… ||| Cambiando el idioma…
+A movie on your watchlist is now out ||| Un film de votre liste est maintenant sorti ||| Una película de tu lista ya se estrenó
+A row from your preferred genres (Content). Needs a TMDB key ||| Une rangée de vos genres préférés (Contenu). Nécessite une clé TMDB ||| Una fila de tus géneros preferidos (Contenido). Requiere una clave TMDB
+A show you follow has a confirmed date for its next season ||| Une série suivie a une date confirmée pour sa prochaine saison ||| Una serie que sigues tiene fecha confirmada para su próxima temporada
+A show you follow has a new episode ||| Une série suivie a un nouvel épisode ||| Una serie que sigues tiene un nuevo episodio
+These apply in every space. A space can draw on history from all spaces: Spaces > Edit. ||| Ces réglages s’appliquent dans chaque espace. Un espace peut utiliser l’historique de tous les espaces : Espaces > Modifier. ||| Estos ajustes aplican en cada espacio. Un espacio puede usar el historial de todos los espacios: Espacios > Editar.
+Subtitles come from your subtitle addons, such as OpenSubtitles. A space can use its own subtitle language (Spaces > Edit). ||| Les sous-titres viennent de vos addons de sous-titres, comme OpenSubtitles. Un espace peut utiliser sa propre langue de sous-titres (Espaces > Modifier). ||| Los subtítulos vienen de tus addons de subtítulos, como OpenSubtitles. Un espacio puede usar su propio idioma de subtítulos (Espacios > Editar).
+One show page link per line, from tvaplus.ca, ici.radio-canada.ca/tele or ici.tou.tv. Requires the Québec addon. Synced across your devices ||| Un lien de page d’émission par ligne, de tvaplus.ca, ici.radio-canada.ca/tele ou ici.tou.tv. Nécessite l’addon Québec. Synchronisé sur vos appareils ||| Un enlace de página de serie por línea, de tvaplus.ca, ici.radio-canada.ca/tele o ici.tou.tv. Requiere el addon Québec. Se sincroniza en tus dispositivos
+On netflix.com, open Account, choose your profile, then Viewing activity and Download all. Select that file here, then assign the shows to your spaces ||| Sur netflix.com, ouvrez Compte, choisissez votre profil, puis Activité de visionnage et Tout télécharger. Sélectionnez ce fichier ici, puis attribuez les séries à vos espaces ||| En netflix.com, abre Cuenta, elige tu perfil, luego Actividad de visualización y Descargar todo. Selecciona ese archivo aquí y luego asigna las series a tus espacios
+Titles matched to IMDb, curated lists and episode orders, kept to load faster ||| Titres associés à IMDb, listes choisies et ordres d’épisodes, conservés pour charger plus vite ||| Títulos asociados a IMDb, listas seleccionadas y órdenes de episodios, guardados para cargar más rápido
+Titles, artwork, lists and release dates come from The Movie Database. This product uses the TMDB API but is not endorsed or certified by TMDB. ||| Les titres, visuels, listes et dates de sortie viennent de The Movie Database. Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB. ||| Los títulos, imágenes, listas y fechas de estreno vienen de The Movie Database. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.
+Media3 ExoPlayer and VLC (Android player), Capacitor, Firebase (sync). Skip times from IntroDB and AniSkip when available. ||| Media3 ExoPlayer et VLC (lecteur Android), Capacitor, Firebase (synchro). Temps de saut d’IntroDB et d’AniSkip lorsque disponibles. ||| Media3 ExoPlayer y VLC (reproductor de Android), Capacitor, Firebase (sincronización). Tiempos de salto de IntroDB y AniSkip cuando están disponibles.
+Built with ||| Fait avec ||| Hecho con
+Your addons. ||| Vos addons. ||| Tus addons.
+in progress ||| en cours ||| en curso
+in watchlist ||| dans ma liste ||| en mi lista
+in all ||| en tout ||| en total
+on this device ||| sur cet appareil ||| en este dispositivo
+an episode ||| un épisode ||| un episodio
+⌫ delete ||| ⌫ effacer ||| ⌫ borrar
+clear ||| effacer ||| borrar
+space ||| espace ||| espacio
+No foreign sites ||| Aucun site étranger ||| Sin sitios extranjeros
+Streamlet · web version ||| Streamlet · version web ||| Streamlet · versión web
+API key (v3) ||| Clé API (v3) ||| Clave de API (v3)
+API token ||| Jeton API ||| Token de API
+Marvel icons created by pocike - Flaticon ||| Icônes Marvel créées par pocike - Flaticon ||| Íconos de Marvel creados por pocike - Flaticon
+Movies icons created by Magnific - Flaticon ||| Icônes Films créées par Magnific - Flaticon ||| Íconos de Películas creados por Magnific - Flaticon
+Netflix icons created by Pixel perfect - Flaticon ||| Icônes Netflix créées par Pixel perfect - Flaticon ||| Íconos de Netflix creados por Pixel perfect - Flaticon
+Screener ||| Screener ||| Screener
+Cam ||| Caméra ||| Cámara
+After Dark ||| Nuit ||| Noche
+Movie · ||| Film · ||| Película ·

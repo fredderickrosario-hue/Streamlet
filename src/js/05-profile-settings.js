@@ -375,7 +375,7 @@ function posterEl(meta){
     if (known && (known.u || known.l)) artShow(p, known);              // already looked up: the titled art straight away
     else if (known) wideFallback(p, meta);                             // TMDB has none: the plain picture with the name written on it
     else { p.classList.add('pend'); artWatch(p, meta); }               // not looked up yet: an empty card until the answer, so no picture swaps in
-  } else if (meta.poster) p.append(h('img', {src:meta.poster, loading:'lazy', decoding:'async', alt:'', onerror:e=>e.target.remove()}));
+  } else if (meta.poster) { p.append(h('img', {src:meta.poster, loading:'lazy', decoding:'async', alt:'', onerror:e=>e.target.remove()})); posterLoc(p, meta); }
   const iid = meta.itemId || meta.id;
   if (iid) { p.dataset.iid = iid; const rb = ribEl(iid); if (rb) p.append(rb); }
   const rs = relState(meta, meta.type); if (rs) p.append(h('span', {class:'rtag ' + rs}, relLabel(rs)));

@@ -477,6 +477,45 @@ async function tmEpMap(imdb, videos){
     if (pick.season !== v.season || pick.episode !== v.episode || parts > 1) { v.sid = `${imdb}:${pick.season}:${pick.episode}`; if (parts > 1) v.parts = parts; }
   }
 }
+/* a title from another addon (Cinemeta is English only) in the profile's language: TMDB's name, description, poster, logo
+   and genres; for a show also its episode names and descriptions (only where both number the season the same way) */
+const locMem = new Map();
+async function locMeta(meta, type, light){
+  const lang = metaLang(); if (!lang || !meta || !tmKey() || meta._loc === lang) return meta;
+  const id = String(meta.id || ''), k = lang + '|' + (light ? 'l|' : '') + id;
+  if (!locMem.has(k)) locMem.set(k, (async () => {
+    let ref = null;
+    if (/^tt\d+/.test(id)) ref = await tmIdOf(id.split(':')[0]); else { const m = /^tmdb:(?:[a-z]+:)?(\d+)/.exec(id); if (m) ref = {k:type === 'movie' ? 'movie' : 'tv', id:m[1]}; }
+    if (!ref || !ref.id) return null;
+    const l2 = lang.slice(0, 2), d = await tmdbGet(`/${ref.k}/${ref.id}?append_to_response=images&include_image_language=${l2},null`, tmKey());
+    const out = {};
+    if (d.title || d.name) out.name = d.title || d.name;
+    if (d.overview) out.description = d.overview;
+    const pst = ((d.images || {}).posters || []).find(x => x.iso_639_1 === l2); if (pst) out.poster = TM_IMG + 'w500' + pst.file_path;
+    const lg = ((d.images || {}).logos || []).find(x => x.iso_639_1 === l2); if (lg) out.logo = TM_IMG + 'w500' + lg.file_path;
+    if ((d.genres || []).length) out.genres = d.genres.map(g => g.name);
+    if (!light && ref.k === 'tv' && Array.isArray(meta.videos) && meta.videos.length) {
+      const nums = [...new Set(meta.videos.map(v => v.season).filter(n => n >= 0))], eps = new Map();
+      for (let i = 0; i < nums.length; i += 20) {
+        const chunk = nums.slice(i, i + 20), r = await tmdbGet(`/tv/${ref.id}?append_to_response=${chunk.map(n => 'season/' + n).join(',')}`, tmKey());
+        for (const n of chunk) { const se = (r['season/' + n] || {}).episodes || []; eps.set(n, se); }
+      }
+      out._eps = eps;
+    }
+    return out;
+  })().catch(() => { locMem.delete(k); return null; }));
+  const o = await locMem.get(k); if (!o) return meta;
+  const res = {...meta, ...o, _loc:lang}; delete res._eps;
+  if (o._eps && Array.isArray(meta.videos)) {
+    const per = new Map(); for (const v of meta.videos) per.set(v.season, (per.get(v.season) || 0) + 1);
+    res.videos = meta.videos.map(v => {
+      const se = o._eps.get(v.season); if (!se || se.length !== per.get(v.season)) return v;   // the season is numbered differently: keep the original names
+      const e = se.find(x => x.episode_number === v.episode); if (!e) return v;
+      return {...v, ...(e.name && !/^(Episode|Épisode|Episodio) \d+$/i.test(e.name) ? {title:e.name, name:e.name} : {}), ...(e.overview ? {overview:e.overview, description:e.overview} : {})};
+    });
+  }
+  return res;
+}
 const tmMineMem = new Map();
 async function tmRoute(url){
   const m = /^tmdb:\/\/([^/]+)\/(.*?)(\.json)?(\?.*)?$/.exec(url); if (!m) throw new Error('Bad TMDB address');
@@ -489,12 +528,12 @@ async function tmRoute(url){
   if (!tmKey()) throw new Error('Add your TMDB key in Settings to use this addon');
   const isMine = /\/catalog\/[^/]+\/tm\.(byw\d|wl|rec|dec)/.test(url);
   if (isMine) {                                                               // made for this profile: kept a few minutes, per profile, never shared
-    const mk = (profile ? profile.id : '') + '|' + (cur ? cur.id : '') + '|' + url, mh = tmMineMem.get(mk);   // per profile and per space
+    const mk = (profile ? profile.id : '') + '|' + (cur ? cur.id : '') + '|' + metaLang() + '|' + url, mh = tmMineMem.get(mk);   // per profile and per space
     if (mh && Date.now() - mh.t < (url.includes('tm.wl') ? 0 : 600000)) return mh.j;
     const parts0 = path.split('/'), j0 = await tmCatalog(fl, decodeURIComponent(parts0[1]), decodeURIComponent(parts0[2]), Object.fromEntries(new URLSearchParams(parts0[3] || '')));
     tmMineMem.set(mk, {t:Date.now(), j:j0}); return j0;
   }
-  const ck = url.replace(/^tmdb:\/\//, 'https://tmdb.streamlet.invalid/v2/');   // the device cache only takes web addresses (v2: episodes carry their IMDb match)
+  const ck = url.replace(/^tmdb:\/\//, 'https://tmdb.streamlet.invalid/v2/' + (metaLang() || 'en') + '/');   // the device cache only takes web addresses (v2: episodes carry their IMDb match)
   const hit = await dataGet(ck); if (hit && hit.age < dFresh(ck)) return hit.json;
   const parts = path.split('/').map((x, i) => i < 3 ? decodeURIComponent(x) : x);   // the extras stay encoded: a genre can hold '&'
   let j;
