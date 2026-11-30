@@ -241,7 +241,7 @@ function renderWatch(noRefresh){
     const sh = pget('shows', {}), byShow = new Map();
     for (const r of epAll()) { if (!r.itemId || r.s < 1) continue; const k = r.itemId, g = byShow.get(k) || {id:k, last:null, n:0, t:0}; g.n += r.done ? 1 : 0; if (r.t > g.t) { g.t = r.t; g.last = r; } byShow.set(k, g); }
     const rows = [...byShow.values()].filter(g => sh[g.id] && mlHere(sh[g.id].sp)).map(g => ({t:g.t, card:mlCard({itemId:g.id, type:'series', name:sh[g.id].n, poster:sh[g.id].p, background:sh[g.id].b, addonId:sh[g.id].a}, `S${g.last.s}:E${g.last.e} · ${fmtDay(g.t)}${g.n > 1 ? ' · ' + g.n + ' watched' : ''}`, null, {history:true})}));
-    for (const m of wdGet()) if (m.type === 'movie' && mlHere(m.space)) rows.push({t:m.t || 0, card:mlCard({itemId:m.itemId, type:'movie', name:m.name, poster:m.poster, addonId:m.addonId}, `Movie · ${fmtDay(m.t)}`, null, {history:true})});
+    for (const m of wdGet()) if (m.type === 'movie' && mlHere(m.space)) rows.push({t:m.t || 0, card:mlCard({itemId:m.itemId, type:'movie', name:m.name, poster:m.poster, background:m.background, addonId:m.addonId}, `Movie · ${fmtDay(m.t)}`, null, {history:true})});
     rows.sort((x, y) => y.t - x.t);
     grid.replaceChildren(...(rows.length ? rows.slice(0, 120).map(r => r.card) : [mlEmpty('No history yet', 'What you watch shows up here, newest first.')]));
     return;

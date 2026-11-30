@@ -369,7 +369,7 @@ function ribEl(iid){                                                     // show
 }
 function posterEl(meta){
   const p = h('div', {class:'poster'}, (meta.name||'?').trim().charAt(0).toUpperCase());
-  if (document.body.classList.contains('tv') && (meta.background || meta.poster)) {   // TV: landscape cards (35-card-art.js picks the picture)
+  if (document.body.classList.contains('tv') && (meta.background || meta.poster || /^(tt\d|tmdb:)/.test(String(meta.itemId || meta.id || '')))) {   // TV: landscape cards (35-card-art.js picks the picture; a title saved without one still gets it)
     p.classList.add('wide'); p._artMeta = meta;
     const known = artKnown(meta);
     if (known && (known.u || known.l)) artShow(p, known);              // already looked up: the titled art straight away

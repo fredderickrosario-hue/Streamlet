@@ -151,3 +151,12 @@ body.tv .ghid{display:none !important}
 body.tv .gin{animation:rIn .18s cubic-bezier(.2,.7,.2,1)}
 body.tv .gin.go-u{animation-name:rInU}
 body.tv #detail .gin{animation:none}                                    /* the show page's grids (with their fade) flashed while sliding: no slide there */
+
+/* Continue watching: the line under the card isn't glued to it */
+body.tv .cwb:has(> .poster.wide) > .s{margin-top:12px}
+/* My List tabs: the open tab is white, the focused one takes the accent (they no longer look alike) */
+body.tv #mlTabs .chip.on{background:rgba(255,255,255,.92);border-color:transparent;color:#0d0d14;box-shadow:none}
+/* a wide card with no picture at all: its name on a soft panel */
+body.tv .poster.wide.bare{background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.03))}
+/* New & Hot top 10 on wide art: the rank sits top left, clear of the title written in the picture */
+body.tv .poster.wide .nhrank{top:10px;bottom:auto;left:12px;font-size:24px;padding:4px 10px 5px;border-radius:10px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}

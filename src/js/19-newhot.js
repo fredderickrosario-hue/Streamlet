@@ -56,7 +56,7 @@ async function nhHold(it){
   } catch { toast("Couldn't load its options right now"); }
 }
 function nhCard(it, o = {}){
-  const po = posterEl({name:it.name, poster:nhImg(it.poster)});
+  const po = posterEl({name:it.name, poster:nhImg(it.poster), background:nhImg(it.backdrop, 'w780'), id:`tmdb:${it.mt === 'movie' ? 'movie' : 'tv'}:${it.id}`, type:it.mt === 'movie' ? 'movie' : 'series'});   // TV: the same wide titled art as everywhere else
   if (o.rank) po.append(h('span', {class:'nhrank'}, String(o.rank)));
   if (o.date && it.date) { const d = new Date(it.date + 'T12:00:00'); if (!isNaN(d)) po.append(h('span', {class:'rtag upcoming'}, d.toLocaleDateString(i18nLoc(), {month:'short', day:'numeric'}))); }
   const b = h('button', {class:'card', type:'button', onclick:() => nhOpen(it)}, po, h('div', {class:'t'}, it.name), h('div', {class:'s'}, it.tag ? it.tag + ' · ' + it.sub : (it.mt === 'movie' ? 'Movie' : 'Show') + (it.date ? ' · ' + it.date.slice(0, 4) : '')));

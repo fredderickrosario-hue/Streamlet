@@ -145,7 +145,7 @@ public class PlayerActivity extends Activity {
     private Scrub seek;
     private TextView posTx, durTx, titleTx, flashTx;
     private View spinner;
-    private int accent = 0xFF8B5CFF;
+    private int accent = 0xFF8B5CFF, accent2 = 0;
     private DefaultTrackSelector tsel;
     private String nextTitle = "";
     private boolean isEpisode = false, nextOn = false, skipDone = false, overDone = false, delayInit = false;
@@ -312,6 +312,9 @@ public class PlayerActivity extends Activity {
         expectMs = in.getLongExtra("expectMs", 0L);
         String ac = in.getStringExtra("accent");
         try { if (ac != null && !ac.isEmpty()) accent = Color.parseColor(ac); } catch (Exception ignored) { }
+        String ac2 = in.getStringExtra("accent2");
+        try { if (ac2 != null && !ac2.isEmpty()) accent2 = Color.parseColor(ac2); } catch (Exception ignored) { }
+        if (accent2 == 0) accent2 = accent;
         optHw = in.getBooleanExtra("hw", true); optFps = in.getBooleanExtra("fps", true); optTunnel = in.getBooleanExtra("tunnel", false);
         String audioLang = in.getStringExtra("audioLang");
         String subLang = in.getStringExtra("subLang");
@@ -828,6 +831,25 @@ public class PlayerActivity extends Activity {
         return sl;
     }
 
+    private int withA(int c, int a) { return (c & 0x00FFFFFF) | ((a & 0xFF) << 24); }
+
+    /** the app's accent as a soft diagonal gradient (the focused look of buttons and chips) */
+    private GradientDrawable accentShape(boolean oval, int alpha, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{withA(accent, alpha), withA(accent2, alpha)});
+        g.setShape(oval ? GradientDrawable.OVAL : GradientDrawable.RECTANGLE);
+        if (!oval) g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private Drawable accentBg(int normal, float radiusDp, boolean oval, int alpha) {
+        StateListDrawable sl = new StateListDrawable();
+        GradientDrawable f = accentShape(oval, alpha, radiusDp);
+        sl.addState(new int[]{android.R.attr.state_focused}, f);
+        sl.addState(new int[]{android.R.attr.state_pressed}, f);
+        sl.addState(new int[]{}, shape(oval, normal, 0, 0, radiusDp));
+        return sl;
+    }
+
     private Drawable softBg(boolean oval, float radiusDp) { return fillBg(0x00000000, 0x38FFFFFF, radiusDp, oval); }
 
 
@@ -859,15 +881,16 @@ public class PlayerActivity extends Activity {
         iv.setColorFilter(Color.WHITE);
         iv.setAlpha(.6f);
         if (mirror) iv.setScaleX(-1f);
-        b.setOnFocusChangeListener((v, f) -> { iv.animate().alpha(f ? 1f : .6f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });
+        b.setBackground(accentBg(0x00000000, 0, true, 0x99));                  // focused: a soft accent circle behind the icon
+        b.setOnFocusChangeListener((v, f) -> { iv.animate().alpha(f ? 1f : .6f).setDuration(120).start(); v.animate().scaleX(f ? 1.12f : 1f).scaleY(f ? 1.12f : 1f).setDuration(120).start(); });
         b.addView(iv, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return b;
     }
 
     private void paintChip(TextView t, boolean sel, boolean focus) {
-        t.setBackground(shape(false, focus ? 0xFFFFFFFF : sel ? 0x33FFFFFF : 0x14FFFFFF, 0, 0, 15));
-        t.setTextColor(focus ? 0xFF12121C : Color.WHITE);
+        t.setBackground(focus ? accentShape(false, 0xE6, 15) : shape(false, sel ? 0x33FFFFFF : 0x14FFFFFF, 0, 0, 15));
+        t.setTextColor(Color.WHITE);
         t.setTypeface(sel || focus ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         t.setAlpha(focus || sel ? 1f : .85f);
     }
@@ -967,7 +990,7 @@ public class PlayerActivity extends Activity {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
         l.setPadding(dp(16), dp(10), dp(20), dp(10));
-        l.setBackground(fillBg(0x1FFFFFFF, 0x45FFFFFF, 26, false));
+        l.setBackground(accentBg(0x1FFFFFFF, 26, false, 0xCC));
         l.setFocusable(true);
         l.setClickable(true);
         l.setOnClickListener(c);
@@ -993,7 +1016,8 @@ public class PlayerActivity extends Activity {
         playIcon.setImageResource(R.drawable.ic_p_pause);
         playIcon.setColorFilter(Color.WHITE);
         playIcon.setAlpha(big ? 1f : .7f);
-        play.setOnFocusChangeListener((v, f) -> { if (!big) playIcon.animate().alpha(f ? 1f : .7f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });
+        play.setBackground(accentBg(0x00000000, 0, true, 0x99));
+        play.setOnFocusChangeListener((v, f) -> { if (!big) playIcon.animate().alpha(f ? 1f : .7f).setDuration(120).start(); v.animate().scaleX(f ? 1.12f : 1f).scaleY(f ? 1.12f : 1f).setDuration(120).start(); });
         play.addView(playIcon, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
         playBtn = play;
         return play;
@@ -1012,7 +1036,8 @@ public class PlayerActivity extends Activity {
         t.setShadowLayer(dp(3), 0, 0, 0xCC000000);
         b.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         b.setOnClickListener(v -> seekBy(fwd ? skipMs : -skipMs));
-        b.setOnFocusChangeListener((v, f) -> v.animate().scaleX(f ? 1.15f : 1f).scaleY(f ? 1.15f : 1f).setDuration(120).start());
+        b.setBackground(accentBg(0x00000000, 0, true, 0x99));
+        b.setOnFocusChangeListener((v, f) -> v.animate().scaleX(f ? 1.12f : 1f).scaleY(f ? 1.12f : 1f).setDuration(120).start());
         return b;
     }
 

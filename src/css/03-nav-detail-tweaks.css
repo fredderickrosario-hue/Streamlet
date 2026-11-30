@@ -4,7 +4,8 @@
 nav button{color:rgba(255,255,255,.52)}
 
 nav button.on{color:#fff}
-nav button.on>svg{fill:color-mix(in srgb,var(--acc) 50%,transparent);stroke:#fff;stroke-width:1.6;stroke-linejoin:round;transform:none}
+nav button.on>svg{fill:url(#navFill);stroke:#fff;stroke-width:1.6;stroke-linejoin:round;transform:none}
+nav button.on>svg .o{fill:none}
 nav button.on>svg .k{fill:none;stroke:#fff;stroke-width:1.8}
 nav button.on>svg circle.k{fill:none;stroke:#fff;stroke-width:1.8}
 nav button.on>svg .nf{fill:none;stroke-width:2.4}

@@ -15,7 +15,7 @@ function artFor(meta){
   const p = (async () => {
     let ref = null;
     if (/^tt\d+$/.test(id0)) ref = await tmIdOf(id0);
-    else { const m = /^tmdb:(\d+)/.exec(id0); if (m) ref = {k:(meta.type === 'movie' ? 'movie' : 'tv'), id:m[1]}; }
+    else { const m = /^tmdb:(?:(movie|tv|series):)?(\d+)/.exec(id0); if (m) ref = {k:(m[1] ? m[1] : meta.type) === 'movie' ? 'movie' : 'tv', id:m[2]}; }
     if (!ref) { artMem()[id] = {t:Date.now(), v:3}; artSave(); return artMem()[id]; }
     let r; try { r = await tmLimit(() => tmdbGet(`/${ref.k}/${ref.id}/images?include_image_language=${l2},en,null`, tmKey())); } catch { return null; }
     const rank = x => (x.iso_639_1 === l2 ? 2 : 1) * 100 + (x.vote_average || 0);
@@ -36,14 +36,15 @@ const artKey = id => { const l = String(metaLang() || 'en').slice(0, 2).toLowerC
 const artKnown = meta => { const id = artKey(String(meta.itemId || meta.id || '')), x = id && artMem()[id]; return x && x.v === 3 && Date.now() - x.t < 30 * 864e5 ? x : null; };
 /* no titled art: the wide picture (or the poster over a blurred copy) with the title written on it */
 function wideFallback(p, meta){
-  p.classList.remove('pend', 'art'); p.querySelectorAll('img,.wname').forEach(x => x.remove());
+  p.classList.remove('pend', 'art', 'bare'); p.querySelectorAll('img,.wname').forEach(x => x.remove());
   const bg = meta.background && meta.background !== meta.poster ? meta.background : null;
   if (bg) p.prepend(h('img', {src:bg, decoding:'async', alt:'', onerror:e => { e.target.remove(); if (meta.poster) { p.classList.add('fit'); p.prepend(h('img', {class:'wfill', src:meta.poster, alt:''}), h('img', {class:'wfit', src:meta.poster, alt:''})); } }}));
   else if (meta.poster) { p.classList.add('fit'); p.prepend(h('img', {class:'wfill', src:meta.poster, decoding:'async', alt:''}), h('img', {class:'wfit', src:meta.poster, decoding:'async', alt:''})); }
   if (bg) p.append(h('span', {class:'wname'}, meta.name || ''));
+  else if (!meta.poster) { for (const n of [...p.childNodes]) if (n.nodeType === 3) n.remove(); p.classList.add('bare'); p.append(h('span', {class:'wname'}, meta.name || '')); }   // no picture at all: its name, no big letter
 }
 function artShow(p, a){
-  p.classList.remove('pend', 'fit'); p.querySelectorAll('img,.wname').forEach(x => x.remove());
+  p.classList.remove('pend', 'fit', 'bare'); p.querySelectorAll('img,.wname').forEach(x => x.remove());
   if (a.u) p.prepend(h('img', {src:a.u, decoding:'async', alt:'', onerror:() => wideFallback(p, p._artMeta || {})}));
   if (a.l) p.append(h('img', {class:'wlogo', src:a.l, alt:'', decoding:'async'}));
   p.classList.add('art');
