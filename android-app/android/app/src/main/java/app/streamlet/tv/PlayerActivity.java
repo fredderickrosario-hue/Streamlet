@@ -122,7 +122,7 @@ public class PlayerActivity extends Activity {
     private int altAt = -1, retries = 0;
     private long goodPos = 0;
     private final Runnable retryReset = () -> { retries = 0; };
-    private final Runnable stallRun = new Runnable() { @Override public void run() { if (!errOn && !reported && autoRecover && recover(true, "STALLED")) return; if (!errOn && !reported) { AppLog.add("STALL", "no data for 45 s from " + String.valueOf(android.net.Uri.parse(String.valueOf(getIntent().getStringExtra("url"))).getHost())); showError("This source isn't loading.", "STALLED"); } } };
+    private final Runnable stallRun = new Runnable() { @Override public void run() { if (!errOn && !reported && (autoRecover || wantLang != null) && recover(true, "STALLED")) return; if (!errOn && !reported) { AppLog.add("STALL", "no data for 45 s from " + String.valueOf(android.net.Uri.parse(String.valueOf(getIntent().getStringExtra("url"))).getHost())); showError("This source isn't loading.", "STALLED"); } } };
     private MediaItem mediaItem;
     private TrackSelectionParameters trackParams;
     private Player.Listener playerListener;
@@ -151,6 +151,15 @@ public class PlayerActivity extends Activity {
     private boolean isEpisode = false, nextOn = false, skipDone = false, overDone = false, delayInit = false;
     private long startMsIn = 0;
     private long expectMs = 0; private boolean lenChecked = false;      // the episode's length from the database: a file far off is another / a double episode
+    /* audio language: English / Français / Español (Latino). A language the file doesn't have comes from another source */
+    private JSONObject langAlts = new JSONObject();                     // en / fr / es -> sources tagged with it, best first ({url, v:0 when the Spanish isn't known to be Latino})
+    private String audioWant = "";                                      // the language this title should play in (the profile's or the one picked for it)
+    private boolean audioAuto = false, wantChecked = false;             // move to another source by itself when the first one lacks it
+    private String wantLang = null, langPicked = null;                  // a search in progress; a language picked in the menu (sent back to the app)
+    private boolean wantAuto = false, langUnverified = false;
+    private final Set<String> langTried = new HashSet<>();
+    private String langHomeUrl = null;                                  // where the search started: back to it if no source has the language
+    private long langFromPos = -1, langFromDur = 0;                     // position and length when the source changed (French releases can run 4% faster)
     private boolean resumeChecked = false;
     private TextView overChip, nextCount, segBtn;
     private long[] segIntro, segRecap, segOutro;
@@ -317,6 +326,9 @@ public class PlayerActivity extends Activity {
         if (accent2 == 0) accent2 = accent;
         optHw = in.getBooleanExtra("hw", true); optFps = in.getBooleanExtra("fps", true); optTunnel = in.getBooleanExtra("tunnel", false);
         String audioLang = in.getStringExtra("audioLang");
+        try { String la = in.getStringExtra("langAlts"); if (la != null && !la.isEmpty()) langAlts = new JSONObject(la); } catch (Exception ignored) { }
+        String aw = in.getStringExtra("audioWant"); audioWant = aw == null ? "" : aw;
+        audioAuto = in.getBooleanExtra("audioAuto", false);
         String subLang = in.getStringExtra("subLang");
         subsWanted = subLang != null && !subLang.isEmpty();                  // Subtitles Off in Settings: nothing turns them on later
 
@@ -355,7 +367,8 @@ public class PlayerActivity extends Activity {
         if (!subs.isEmpty()) item.setSubtitleConfigurations(subs);
 
         TrackSelectionParameters.Builder tp = player.getTrackSelectionParameters().buildUpon();
-        if (audioLang != null && !audioLang.isEmpty()) tp.setPreferredAudioLanguage(audioLang);
+        if (!audioWant.isEmpty()) tp.setPreferredAudioLanguage(audioWant);
+        else if (audioLang != null && !audioLang.isEmpty()) tp.setPreferredAudioLanguage(audioLang);
         if (subLang != null && !subLang.isEmpty()) {
             tp.setPreferredTextLanguage(subLang);
             tp.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
@@ -377,6 +390,10 @@ public class PlayerActivity extends Activity {
                         AppLog.add("LENGTH", "file is " + d / 60000 + " min, the episode " + expectMs / 60000 + " min: trying the next source");
                         lastHttp = 410; retries = 99; handler.post(() -> recover(true, "wrong length"));   // no retrying the same file
                     }
+                }
+                if (state == Player.STATE_READY && langFromPos >= 0 && player.getDuration() != C.TIME_UNSET && player.getDuration() > 0) {
+                    long nd = player.getDuration(), from = langFromPos; langFromPos = -1;   // another release of the same thing: same spot in the story, not the same minute
+                    if (langFromDur > 0) { double r = (double) nd / langFromDur; if (r > 0.9 && r < 1.1 && Math.abs(r - 1) > 0.015) { long to = Math.round(from * r); AppLog.add("AUDIO", "lengths differ (" + String.format(Locale.US, "%.3f", r) + "): " + from / 1000 + " s -> " + to / 1000 + " s"); player.seekTo(to); } }
                 }
                 if (state == Player.STATE_READY && startPos < 0) startPos = player.getCurrentPosition();   // where this video started (a resume point counts as the start)
                 if (state == Player.STATE_READY && !resumeChecked) {                 // some files ignore the start position until they know their length: seek again once
@@ -408,6 +425,7 @@ public class PlayerActivity extends Activity {
                     }
                 }
                 defaultRegularAudio();
+                langCheck();
                 updateAvLabel();
             }
 
@@ -428,7 +446,7 @@ public class PlayerActivity extends Activity {
                 for (Throwable t = error; t != null; t = t.getCause()) if ("ARCHIVE".equals(t.getMessage())) { lastHttp = 410; network = true; }   // a RAR: no retry, next source straight away
                 if (http != 429 && http != 503 && network) forgetFinal(streamUrl);   // the real link may have expired: ask the addon again next time
                 if (pendingReload) return;                             // a retry is already on its way: one at a time
-                if (autoRecover && recover(network, error.getErrorCodeName() + (http > 0 ? " HTTP " + http : ""))) return;
+                if ((autoRecover || wantLang != null) && recover(network, error.getErrorCodeName() + (http > 0 ? " HTTP " + http : ""))) return;
                 if (!network && !errOn) { handler.post(() -> switchToVlc()); return; }
                 showError(friendly(error), error.getErrorCodeName());
             }
@@ -611,6 +629,7 @@ public class PlayerActivity extends Activity {
      *  A file this player can't read at all (never played, not a connection problem) still goes to the backup player. */
     private boolean recover(boolean network, String why) {
         if (reported || errOn || player == null) return false;
+        if (wantLang != null) { handler.removeCallbacks(stallRun); AppLog.add("AUDIO", why + ": next source for " + wantLang); langNext(); return true; }   // looking for a language: its next source
         if (!played && !network) return false;
         handler.removeCallbacks(stallRun); handler.removeCallbacks(retryReset);
         final long pos = seekTo >= 0 && System.currentTimeMillis() - seekAt < 20000 ? seekTo : goodPos > 0 ? goodPos : Math.max(0L, startMsIn);
@@ -1511,11 +1530,12 @@ public class PlayerActivity extends Activity {
         updateSegments(cp);
     }
 
-    private void flash(String t) {
+    private void flash(String t) { flash(t, 900); }
+    private void flash(String t, long ms) {
         flashTx.setText(t);
         flashTx.setVisibility(View.VISIBLE);
         handler.removeCallbacks(flashHide);
-        handler.postDelayed(flashHide, 900);
+        handler.postDelayed(flashHide, ms);
     }
 
     private void seekBy(long delta) {
@@ -1617,6 +1637,148 @@ public class PlayerActivity extends Activity {
             b.setOverrideForType(new TrackSelectionOverride(t.g.getMediaTrackGroup(), t.idx));
         }
         player.setTrackSelectionParameters(b.build());
+    }
+
+    /* ---- audio languages: English, Français, Español (Latino) ---- */
+    private static final Pattern P_LAT = Pattern.compile("latino|latinoam|latam|\\blat\\b|m[eé]xic|419|am[eé]rica", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_CAST = Pattern.compile("castellano|castilian|espa[nñ]a|spain|\\bes-es\\b|\\bcast\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_EN = Pattern.compile("english|anglais|ingl[eé]s|\\beng\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_FR = Pattern.compile("fran[cç]ais|french|\\bvf[fqi2]?\\b|\\bfre\\b|\\bfra\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_ES = Pattern.compile("espa[nñ]ol|spanish|\\bspa\\b|\\besp\\b", Pattern.CASE_INSENSITIVE);
+    private static final String[] LANGS = {"en", "fr", "es"};
+
+    /** what a track is: en, fr, es-lat (Latin American), es-es (Spain), es (which Spanish isn't said), or its own language code */
+    private static String langKey(Format f) {
+        String code = f.language == null ? "" : f.language.toLowerCase(Locale.ROOT).replace('_', '-');
+        String lab = f.label == null ? "" : f.label;
+        int dash = code.indexOf('-');
+        String base = dash > 0 ? code.substring(0, dash) : code, reg = dash > 0 ? code.substring(dash + 1) : "";
+        if (base.equals("und") || base.equals("mul") || base.equals("zxx")) base = "";
+        if (base.isEmpty()) {                                                // no language code: the label says it
+            if (P_LAT.matcher(lab).find() && P_ES.matcher(lab).find() || lab.toLowerCase(Locale.ROOT).contains("latino")) return "es-lat";
+            if (P_CAST.matcher(lab).find()) return "es-es";
+            if (P_ES.matcher(lab).find()) return "es";
+            if (P_FR.matcher(lab).find()) return "fr";
+            if (P_EN.matcher(lab).find()) return "en";
+            return "und";
+        }
+        if (base.equals("en") || base.equals("eng")) return "en";
+        if (base.equals("fr") || base.equals("fre") || base.equals("fra")) return "fr";
+        if (base.equals("es") || base.equals("spa")) {
+            if (P_LAT.matcher(lab).find() || reg.equals("419") || reg.equals("mx") || reg.equals("us") || reg.equals("ar") || reg.equals("co") || reg.equals("cl") || reg.equals("pe") || reg.equals("ve")) return "es-lat";
+            if (P_CAST.matcher(lab).find() || reg.equals("es")) return "es-es";
+            return "es";
+        }
+        return base;
+    }
+    private static String langName(String k) { return "en".equals(k) ? "English" : "fr".equals(k) ? "Français" : "es".equals(k) ? "Español (Latino)" : k; }
+    /** a track with no language at all, alone in its file: the language its source is tagged with (an untagged release is English) */
+    private String keyOf(TrackRef t, int count) {
+        String k = langKey(t.g.getTrackFormat(t.idx));
+        if (!"und".equals(k) || count != 1) return k;
+        JSONObject tags = langAlts.optJSONObject("tags"); JSONArray tg = tags == null ? null : tags.optJSONArray(streamUrl);
+        if (tg == null) return k;
+        Set<String> ls = new HashSet<>();
+        for (int i = 0; i < tg.length(); i++) { String x = tg.optString(i, ""); if (x.equals("en") || x.equals("fr") || x.startsWith("es")) ls.add(x); }
+        return ls.size() == 1 ? ls.iterator().next() : ls.isEmpty() && tg.length() == 0 ? "en" : k;
+    }
+    private TrackRef langTrack(String want) { return langTrack(tracksOf(C.TRACK_TYPE_AUDIO), want); }
+    /** the track for a language in this file: for Spanish a Latino one, else one that doesn't say which (never Spain's); null if none */
+    private TrackRef langTrack(List<TrackRef> aud, String want) {
+        TrackRef best = null; int bestRank = 9;
+        for (TrackRef t : aud) {
+            if (isDescribed(t.label)) continue;
+            String k = keyOf(t, aud.size());
+            int r = "es".equals(want) ? ("es-lat".equals(k) ? 0 : "es".equals(k) ? 1 : 9) : want.equals(k) ? 0 : 9;
+            if (r < bestRank) { bestRank = r; best = t; }
+        }
+        return best;
+    }
+    private boolean langUnsure(TrackRef t) { return t != null && "es".equals(keyOf(t, tracksOf(C.TRACK_TYPE_AUDIO).size())); }
+    private void selectTrack(TrackRef t) {
+        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
+        b.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false);
+        b.setOverrideForType(new TrackSelectionOverride(t.g.getMediaTrackGroup(), t.idx));
+        player.setTrackSelectionParameters(b.build());
+    }
+    /** sources tagged with a language that haven't been tried yet */
+    private int langLeft(String want) {
+        JSONArray c = langAlts.optJSONArray(want); int n = 0;
+        if (c != null) for (int i = 0; i < c.length(); i++) { JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", ""); if (!u.isEmpty() && !u.equals(streamUrl) && !langTried.contains(u)) n++; }
+        return n;
+    }
+    /** the viewer (or the profile) wants this language: this file's track if it has one, otherwise the next source tagged with it */
+    private void wantAudio(String want, boolean auto) {
+        if (player == null) return;
+        TrackRef t = langTrack(want);
+        if (t != null) { selectTrack(t); if (!auto) flash(langName(want) + (langUnsure(t) ? " · unverified" : ""), 1400); return; }
+        wantLang = want; wantAuto = auto; langTried.clear();
+        langHomeUrl = streamUrl;
+        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();   // the next file opens straight on it
+        b.clearOverridesOfType(C.TRACK_TYPE_AUDIO); b.setPreferredAudioLanguage(want);
+        player.setTrackSelectionParameters(b.build());
+        langNext();
+    }
+    /** the next source for the language being looked for; none left: back to the one we started from */
+    private void langNext() {
+        String want = wantLang; if (want == null || player == null) return;
+        JSONArray c = langAlts.optJSONArray(want); String next = null; boolean ver = true;
+        if (c != null) for (int i = 0; i < c.length() && next == null; i++) {
+            JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", "");
+            if (u.isEmpty() || u.equals(streamUrl) || langTried.contains(u) || langTried.size() >= 4) continue;
+            next = u; ver = o.optInt("v", 1) == 1;
+        }
+        long pos = Math.max(0L, player.getCurrentPosition()), dur = player.getDuration();
+        if (next == null) {
+            wantLang = null; recovering = false;
+            AppLog.add("AUDIO", "no source with " + want + " (" + langTried.size() + " tried)");
+            flash("No " + langName(want) + " audio found for this title", 2600);
+            if (langHomeUrl != null && !langHomeUrl.equals(streamUrl)) { langFromPos = pos; langFromDur = dur == C.TIME_UNSET ? 0 : dur; reload(pos, langHomeUrl); }
+            return;
+        }
+        langTried.add(next); langUnverified = !ver;
+        langFromPos = pos; langFromDur = dur == C.TIME_UNSET ? 0 : dur;
+        AppLog.add("AUDIO", "looking for " + want + ": source " + langTried.size() + (ver ? "" : " (unverified)") + " at " + pos / 1000 + " s");
+        flash((wantAuto ? "Finding " : "Switching to ") + langName(want) + "…", 3000);
+        retries = 0; recovering = true; spinner.setVisibility(View.VISIBLE); if (!menuOn) hideControls();
+        reload(pos, next);
+    }
+    /** tracks known: is the language there? (start of the video: the profile's language; after a source change: the one looked for) */
+    private void langCheck() {
+        if (player == null || tracksOf(C.TRACK_TYPE_AUDIO).isEmpty()) return;
+        if (wantLang != null) {
+            if (langTried.isEmpty() || !langTried.contains(streamUrl)) return;     // still the old file's tracks
+            TrackRef t = langTrack(wantLang);
+            if (t == null) { AppLog.add("AUDIO", "this source has no " + wantLang + " track after all"); langNext(); return; }
+            selectTrack(t);
+            String w = wantLang; wantLang = null; recovering = false;
+            flash(langName(w) + (langUnsure(t) || langUnverified ? " · unverified" : ""), 1800);
+            return;
+        }
+        if (wantChecked || audioWant.isEmpty()) return;
+        wantChecked = true;
+        TrackRef t = langTrack(audioWant);
+        if (t != null) { if (!t.sel) selectTrack(t); return; }                   // a file with both Spanishes: the Latino one
+        if (audioAuto && langLeft(audioWant) > 0) { AppLog.add("AUDIO", "no " + audioWant + " track in this source: looking for one"); wantAudio(audioWant, true); }
+    }
+    /** the audio column of Other…: the three languages first (here, another source, or not found), then this file's other tracks */
+    private static class ARow { String label; TrackRef t; String lang; boolean sel, none; }
+    private List<ARow> audioRows() {
+        List<ARow> rows = new ArrayList<>();
+        List<TrackRef> aud = tracksOf(C.TRACK_TYPE_AUDIO);
+        Set<TrackRef> used = new HashSet<>();
+        for (String k : LANGS) {
+            ARow r = new ARow(); r.lang = k; r.t = langTrack(aud, k);
+            if (r.t != null) { used.add(r.t); r.sel = r.t.sel; r.label = langName(k) + ("es".equals(keyOf(r.t, aud.size())) ? " · unverified" : ""); }
+            else if (langLeft(k) > 0) r.label = langName(k) + " · from another source";
+            else { r.label = langName(k) + " · not found"; r.none = true; }
+            rows.add(r);
+        }
+        for (TrackRef t : aud) {
+            if (used.contains(t)) continue;
+            ARow r = new ARow(); r.t = t; r.sel = t.sel; r.label = t.label; rows.add(r);
+        }
+        return rows;
     }
 
     /* ---- quick audio/subtitle presets + the full picker ---- */
@@ -1760,10 +1922,11 @@ public class PlayerActivity extends Activity {
         menuLayer.setClickable(true);
         menuLayer.setOnClickListener(v -> closeMenu());
 
-        final List<TrackRef> aud = tracksOf(C.TRACK_TYPE_AUDIO), txt = tracksOf(C.TRACK_TYPE_TEXT);
+        final List<TrackRef> txt = tracksOf(C.TRACK_TYPE_TEXT);
+        final List<ARow> arows = audioRows();
         final List<String> al = new ArrayList<>(), tl = new ArrayList<>();
         int asel = 0, tsel = 0;
-        for (int i = 0; i < aud.size(); i++) { al.add(aud.get(i).label); if (aud.get(i).sel) asel = i; }
+        for (int i = 0; i < arows.size(); i++) { al.add(arows.get(i).label); if (arows.get(i).sel) asel = i; }
         tl.add("Off");
         for (int i = 0; i < txt.size(); i++) { tl.add(txt.get(i).label); if (txt.get(i).sel) tsel = i + 1; }
 
@@ -1776,7 +1939,13 @@ public class PlayerActivity extends Activity {
         panel.setClickable(true);
         LinearLayout cols = new LinearLayout(this);
         cols.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout c1 = avColumn("Audio", al, asel, idx -> applyTrack(C.TRACK_TYPE_AUDIO, aud, idx));
+        LinearLayout c1 = avColumn("Audio", al, asel, idx -> {
+            ARow r = arows.get(idx);
+            if (r.lang != null) langPicked = r.lang;                               // remembered for this title (next episodes, next time)
+            if (r.t != null) { selectTrack(r.t); return; }
+            if (r.none) { flash("No " + langName(r.lang) + " audio found for this title", 2200); return; }
+            closeMenu(); wantAudio(r.lang, false);
+        });
         LinearLayout c2 = avColumn("Subtitles", tl, tsel, idx -> applyTrack(C.TRACK_TYPE_TEXT, txt, idx));
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1f); l1.rightMargin = dp(16);
         cols.addView(c1, l1); cols.addView(c2, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -2085,7 +2254,7 @@ public class PlayerActivity extends Activity {
         snapshot();
         reported = true;
         ExoPlayerPlugin.subDelay = subDelayMs;
-        ExoPlayerPlugin.altUsed = altAt;
+        ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked;
         ExoPlayerPlugin.failed(lastPos, lastDur, next, errCode != null ? String.valueOf(errCode.getText()) : "");
         finish();
     }
@@ -2096,7 +2265,7 @@ public class PlayerActivity extends Activity {
         reported = true;
         wnSync(ended);
         ExoPlayerPlugin.subDelay = subDelayMs;
-        ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.finished(ended && lastDur > 0 ? lastDur : lastPos, lastDur, ended);
+        ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked; ExoPlayerPlugin.finished(ended && lastDur > 0 ? lastDur : lastPos, lastDur, ended);
         finish();
     }
 
@@ -2221,7 +2390,7 @@ public class PlayerActivity extends Activity {
             snapshot();
             reported = true;
             wnSync(false);
-            ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.finished(lastPos, lastDur, false);
+            ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked; ExoPlayerPlugin.finished(lastPos, lastDur, false);
         }
         if (player != null) {
             player.release();

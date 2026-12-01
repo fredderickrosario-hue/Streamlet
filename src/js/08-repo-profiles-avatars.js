@@ -278,5 +278,36 @@ const LANG_HINTS = [
   ['ja', /\b(jap(anese)?|jpn)\b|🇯🇵/i], ['ko', /\b(kor(ean)?)\b|🇰🇷/i], ['ru', /\b(rus(sian)?)\b|🇷🇺/i], ['zh', /\b(chi(nese)?|mandarin)\b|🇨🇳/i],
   ['hi', /\b(hindi)\b|🇮🇳/i], ['multi', /\b(multi|dual)\b/i]
 ];
+/* the audio a source says it has: en, fr, es-lat (Latin American), es-es (Spain), es (Spanish, which one not said), multi.
+   Torrentio marks languages with flags: 🇲🇽 Latino, 🇪🇸 Spanish (often Spain's, not always said). "VOSTFR" is French subtitles, not audio */
+function srcAudio(s){
+  const raw = [s.name, s.title, s.description, s.behaviorHints && s.behaviorHints.filename].filter(Boolean).join(' '), t = raw.replace(/\b(vostfr|vost|subfrench|subforced|subs?)\b/gi, ' ');
+  const out = [], vost = /\bvost(fr)?\b|subfrench/i.test(raw);
+  if (/🇬🇧|🇺🇸|\b(english|eng)\b/i.test(t)) out.push('en');
+  if (vost ? /\b(truefrench|french|vff|vfq|vfi|vf2|multi)\b/i.test(t) : /🇫🇷|\b(french|truefrench|vff|vfq|vfi|vf2|vf|fra|fr)\b/i.test(t)) out.push('fr');   // VOSTFR (flagged 🇫🇷 too): French subtitles only
+  if (/🇲🇽|\b(latino|latam|lat|es[-_. ]?419)\b|dual[ ._-]?lat/i.test(t)) out.push('es-lat');
+  else if (/\b(castellano|castilian)\b/i.test(t)) out.push('es-es');
+  else if (/🇪🇸|\b(spanish|español|espanol|esp|spa)\b/i.test(t)) out.push('es');
+  if (/\b(multi|dual)\b/i.test(t)) out.push('multi');
+  return out;
+}
+/* how well a source fits a wanted audio language (lower is better, 9: it doesn't) */
+function audioFit(x, want){
+  const a = srcAudio(x);
+  if (want === 'en') return a.includes('en') ? 0 : !a.length ? 1 : a.length === 1 && a[0] === 'multi' ? 2 : a.includes('multi') ? 3 : 9;   // English releases usually carry no flag at all
+  if (want === 'fr') return a.includes('fr') ? 0 : a.includes('multi') ? 2 : 9;
+  if (want === 'es') return a.includes('es-lat') ? 0 : a.includes('es') ? 1 : a.includes('multi') && !a.includes('es-es') ? 3 : 9;   // a Latino one first, then one that doesn't say which; never Spain's
+  return 9;
+}
+/* the language picked in the player for a title (per profile): it plays in it from then on */
+const titleLang = id => profile && id ? (plsGet(profile.id, 'alang', {}) || {})[id] || null : null;
+function titleLangSet(id, l){
+  if (!profile || !id) return;
+  const m = {...(plsGet(profile.id, 'alang', {}) || {})}; delete m[id];
+  const def = effAudio() === 'any' ? null : code2(effAudio());
+  if (l && l !== def) m[id] = l;
+  const ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]];
+  plsSet(profile.id, 'alang', m);
+}
 const streamLangs = s => { const t = [s.name, s.title, s.description].filter(Boolean).join(' '); return LANG_HINTS.filter(([,re]) => re.test(t)).map(([k]) => k); };
 

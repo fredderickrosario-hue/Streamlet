@@ -571,8 +571,12 @@ function orderStreams(ss, itemId){                                    // the sou
 const autoPickOn = () => lsGet('streamlet.ui', {}).autoPick !== false;
 const resOf = st => { const t = String((st.name || '') + ' ' + (st.title || '') + ' ' + (st.description || '')); return /\b(2160p|4k|uhd)\b/i.test(t) ? 2160 : /\b1440p\b/i.test(t) ? 1440 : /\b1080p\b/i.test(t) ? 1080 : /\b720p\b/i.test(t) ? 720 : /\b(480p|576p|sd)\b/i.test(t) ? 480 : 0; };
 function rankStreams(all, itemId){                                    // best first: what worked before, your audio language, quality up to your limit, ready-to-stream links, seeds
-  const cap = Number(lsGet('streamlet.ui', {}).maxQ) || 99999, pp = prefRaw(itemId), pc = effAudio() === 'any' ? null : code2(effAudio());
-  const lang = x => { if (!pc) return 0; const l = streamLangs(x); return l.includes(pc) ? 0 : l.includes('multi') ? 1 : 2; };
+  const cap = Number(lsGet('streamlet.ui', {}).maxQ) || 99999, pp = prefRaw(itemId), pc = titleLang(itemId) || (effAudio() === 'any' ? null : code2(effAudio()));
+  const lang = x => {                                                   // English / French / Spanish (Latino first): what the source says it has; other languages: its flags
+    if (!pc) return 0;
+    if (pc === 'en' || pc === 'fr' || pc === 'es') { const f = audioFit(x, pc); return f === 9 ? 5 : f; }
+    const l = streamLangs(x); return l.includes(pc) ? 0 : l.includes('multi') ? 1 : 2;
+  };
   const sl = effSub(), sc = sl && sl !== 'off' ? code2(sl) : null, want = new Set([pc, sc, 'en', 'multi'].filter(Boolean));
   const extra = x => (pc || sc) && streamLangs(x).some(l => !want.has(l)) ? 1 : 0;      // a release that also carries other dubs (Japanese + Brazilian) comes after a clean one
   const key = x => {

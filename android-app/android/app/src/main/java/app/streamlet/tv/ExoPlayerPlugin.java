@@ -34,6 +34,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class ExoPlayerPlugin extends Plugin {
     static ExoPlayerPlugin instance;
     static PluginCall pending;
+    static String usedUrl = null, langPicked = null;   // the source playing at the end (a language change can move to another one) and a language picked in the player
     static int altUsed = -1;                 // which of the backup sources the player ended on (-1: the one it was given)
     static long subDelay = Long.MIN_VALUE;   // set by the player when it knows the subtitle delay
     static boolean autoNext = false;
@@ -366,6 +367,9 @@ public class ExoPlayerPlugin extends Plugin {
         i.putExtra("subDelay", call.getData().optLong("subDelay", 0L));
         i.putExtra("autoPick", call.getBoolean("autoPick", false));
         i.putExtra("alts", call.getString("alts", "[]"));
+        i.putExtra("langAlts", call.getString("langAlts", ""));
+        i.putExtra("audioWant", call.getString("audioWant", ""));
+        i.putExtra("audioAuto", call.getBoolean("audioAuto", false));
         i.putExtra("expectMs", call.getData().optLong("expectMs", 0L));   // the episode's length, to spot a wrong file
         i.putExtra("wnProfile", call.getString("wnProfile", ""));
         i.putExtra("wnItem", call.getString("wnItem", ""));
@@ -397,6 +401,7 @@ public class ExoPlayerPlugin extends Plugin {
         subDelay = Long.MIN_VALUE; autoNext = false; pickSeason = -1; pickEpisode = -1;
         o.put("next", next);
         o.put("alt", altUsed); altUsed = -1;
+        if (usedUrl != null) o.put("url", usedUrl); if (langPicked != null) o.put("lang", langPicked); usedUrl = null; langPicked = null;
         o.put("error", code);
         pending.resolve(o);
         pending = null;
@@ -411,6 +416,7 @@ public class ExoPlayerPlugin extends Plugin {
         if (subDelay != Long.MIN_VALUE) o.put("subDelay", subDelay);
         o.put("autoNext", autoNext);
         o.put("alt", altUsed); altUsed = -1;
+        if (usedUrl != null) o.put("url", usedUrl); if (langPicked != null) o.put("lang", langPicked); usedUrl = null; langPicked = null;
         if (pickEpisode >= 0) { JSObject pk = new JSObject(); pk.put("season", pickSeason); pk.put("episode", pickEpisode); o.put("pick", pk); }
         pickSeason = -1; pickEpisode = -1;
         subDelay = Long.MIN_VALUE; autoNext = false;
