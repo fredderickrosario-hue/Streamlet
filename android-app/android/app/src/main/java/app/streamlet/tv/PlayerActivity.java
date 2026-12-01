@@ -588,6 +588,25 @@ public class PlayerActivity extends Activity {
     }
     /* only one player at a time: a second one (a double press, a relaunch) silences the first so they never retry side by side */
     private static java.lang.ref.WeakReference<PlayerActivity> live = null;
+    /** more sources per language, found by the app after the video started (merged, nothing tried twice) */
+    static void addLang(final String json) {
+        final PlayerActivity a = live == null ? null : live.get(); if (a == null || json == null) return;
+        a.runOnUiThread(() -> {
+            try {
+                JSONObject in = new JSONObject(json);
+                JSONObject tags = a.langAlts.optJSONObject("tags"); if (tags == null) { tags = new JSONObject(); a.langAlts.put("tags", tags); }
+                JSONObject it = in.optJSONObject("tags");
+                if (it != null) for (java.util.Iterator<String> k = it.keys(); k.hasNext(); ) { String u = k.next(); if (!tags.has(u)) tags.put(u, it.get(u)); }
+                for (String L : LANGS) {
+                    JSONArray add = in.optJSONArray(L); if (add == null) continue;
+                    JSONArray cur = a.langAlts.optJSONArray(L); if (cur == null) { cur = new JSONArray(); a.langAlts.put(L, cur); }
+                    Set<String> have = new HashSet<>(); for (int i = 0; i < cur.length(); i++) { JSONObject o = cur.optJSONObject(i); if (o != null) have.add(o.optString("url", "")); }
+                    for (int i = 0; i < add.length(); i++) { JSONObject o = add.optJSONObject(i); if (o != null && !have.contains(o.optString("url", ""))) cur.put(o); }
+                }
+                AppLog.add("AUDIO", "more sources by language: fr " + (a.langAlts.optJSONArray("fr") == null ? 0 : a.langAlts.optJSONArray("fr").length()) + ", es " + (a.langAlts.optJSONArray("es") == null ? 0 : a.langAlts.optJSONArray("es").length()));
+            } catch (Exception ignored) { }
+        });
+    }
 
     private ExoPlayer makePlayer(boolean compat) {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
@@ -1640,11 +1659,11 @@ public class PlayerActivity extends Activity {
     }
 
     /* ---- audio languages: English, Français, Español (Latino) ---- */
-    private static final Pattern P_LAT = Pattern.compile("latino|latinoam|latam|\\blat\\b|m[eé]xic|419|am[eé]rica", Pattern.CASE_INSENSITIVE);
-    private static final Pattern P_CAST = Pattern.compile("castellano|castilian|espa[nñ]a|spain|\\bes-es\\b|\\bcast\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern P_EN = Pattern.compile("english|anglais|ingl[eé]s|\\beng\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern P_FR = Pattern.compile("fran[cç]ais|french|\\bvf[fqi2]?\\b|\\bfre\\b|\\bfra\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern P_ES = Pattern.compile("espa[nñ]ol|spanish|\\bspa\\b|\\besp\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_LAT = Pattern.compile("latino|latinoam|latam|\\blat\\b|m[eé]xic|419|am[eé]rica|\\bes[-_]?mx\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_CAST = Pattern.compile("castellano|castilian|espa[nñ]a|spain|\\bes[-_]es\\b|\\bcast\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_EN = Pattern.compile("english|anglais|ingl[eé]s|\\beng?\\b|\\ben[-_](us|gb|uk)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_FR = Pattern.compile("fran[cç]ais|francais|french|truefrench|qu[eé]b[eé]c|\\bvf[fqi2]?\\b|\\bvo?f\\b|\\bfre\\b|\\bfra\\b|\\bfr\\b|\\bfr[-_](fr|ca)\\b|\\bqc\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern P_ES = Pattern.compile("espa[nñ]ol|espanol|spanish|\\bspa\\b|\\besp?\\b", Pattern.CASE_INSENSITIVE);
     private static final String[] LANGS = {"en", "fr", "es"};
 
     /** what a track is: en, fr, es-lat (Latin American), es-es (Spain), es (which Spanish isn't said), or its own language code */
@@ -1675,12 +1694,42 @@ public class PlayerActivity extends Activity {
     /** a track with no language at all, alone in its file: the language its source is tagged with (an untagged release is English) */
     private String keyOf(TrackRef t, int count) {
         String k = langKey(t.g.getTrackFormat(t.idx));
-        if (!"und".equals(k) || count != 1) return k;
-        JSONObject tags = langAlts.optJSONObject("tags"); JSONArray tg = tags == null ? null : tags.optJSONArray(streamUrl);
-        if (tg == null) return k;
+        if (!"und".equals(k)) return k;
+        Set<String> tg = srcTags(); if (tg == null) return k;
         Set<String> ls = new HashSet<>();
-        for (int i = 0; i < tg.length(); i++) { String x = tg.optString(i, ""); if (x.equals("en") || x.equals("fr") || x.startsWith("es")) ls.add(x); }
-        return ls.size() == 1 ? ls.iterator().next() : ls.isEmpty() && tg.length() == 0 ? "en" : k;
+        for (String x : tg) if (x.equals("en") || x.equals("fr") || x.startsWith("es")) ls.add(x);
+        boolean multi = tg.contains("multi");
+        if (ls.size() == 1 && (!multi || count == 1)) return ls.iterator().next();   // a French release: its unlabelled tracks are French
+        if (ls.isEmpty() && !multi && count == 1) return "en";                        // an untagged release with one track: English
+        return k;
+    }
+    /** what the source playing now says it has (from its name), null if unknown */
+    private Set<String> srcTags() {
+        JSONObject tags = langAlts.optJSONObject("tags"); JSONArray tg = tags == null ? null : tags.optJSONArray(streamUrl);
+        if (tg == null) return null;
+        Set<String> out = new HashSet<>(); for (int i = 0; i < tg.length(); i++) out.add(tg.optString(i, ""));
+        return out;
+    }
+    /** this file's tracks that say no language at all (described ones left out) */
+    private List<TrackRef> undTracks(List<TrackRef> aud) {
+        List<TrackRef> out = new ArrayList<>();
+        for (TrackRef t : aud) if (!isDescribed(t.label) && "und".equals(keyOf(t, aud.size()))) out.add(t);
+        return out;
+    }
+    /** no track says it is this language, but the source does and some tracks say nothing: it is probably one of them */
+    private boolean langMaybe(List<TrackRef> aud, String want) {
+        if (langTrack(aud, want) != null || undTracks(aud).isEmpty()) return false;
+        Set<String> tg = srcTags(); if (tg == null) return false;
+        if ("en".equals(want)) return tg.contains("en") || !(tg.contains("fr") || tg.contains("es") || tg.contains("es-lat") || tg.contains("es-es"));
+        if ("es".equals(want)) return tg.contains("es-lat") || tg.contains("es");
+        return tg.contains(want);
+    }
+    /** an unlabelled track: the next one each time (you tell by ear) */
+    private void cycleUnd(List<TrackRef> aud) {
+        List<TrackRef> u = undTracks(aud); if (u.isEmpty()) return;
+        int cur = -1; for (int i = 0; i < u.size(); i++) if (u.get(i).sel) cur = i;
+        int nx = (cur + 1) % u.size(); selectTrack(u.get(nx));
+        flash("Unlabelled track " + (nx + 1) + " of " + u.size() + (u.size() > 1 ? ": choose again for the next one" : ""), 2600);
     }
     private TrackRef langTrack(String want) { return langTrack(tracksOf(C.TRACK_TYPE_AUDIO), want); }
     /** the track for a language in this file: for Spanish a Latino one, else one that doesn't say which (never Spain's); null if none */
@@ -1712,6 +1761,8 @@ public class PlayerActivity extends Activity {
         if (player == null) return;
         TrackRef t = langTrack(want);
         if (t != null) { selectTrack(t); if (!auto) flash(langName(want) + (langUnsure(t) ? " · unverified" : ""), 1400); return; }
+        List<TrackRef> aud = tracksOf(C.TRACK_TYPE_AUDIO);
+        if (langMaybe(aud, want)) { if (!auto) cycleUnd(aud); return; }             // the source has it, its tracks just aren't labelled
         wantLang = want; wantAuto = auto; langTried.clear();
         langHomeUrl = streamUrl;
         TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();   // the next file opens straight on it
@@ -1749,6 +1800,12 @@ public class PlayerActivity extends Activity {
         if (wantLang != null) {
             if (langTried.isEmpty() || !langTried.contains(streamUrl)) return;     // still the old file's tracks
             TrackRef t = langTrack(wantLang);
+            if (t == null && langMaybe(tracksOf(C.TRACK_TYPE_AUDIO), wantLang)) {
+                String w = wantLang; wantLang = null; recovering = false;
+                AppLog.add("AUDIO", "source says " + w + ", its tracks aren't labelled: kept");
+                flash(langName(w) + " · unlabelled track: change it in Other… if it isn't this one", 3500);
+                return;
+            }
             if (t == null) { AppLog.add("AUDIO", "this source has no " + wantLang + " track after all"); langNext(); return; }
             selectTrack(t);
             String w = wantLang; wantLang = null; recovering = false;
@@ -1759,10 +1816,11 @@ public class PlayerActivity extends Activity {
         wantChecked = true;
         TrackRef t = langTrack(audioWant);
         if (t != null) { if (!t.sel) selectTrack(t); return; }                   // a file with both Spanishes: the Latino one
+        if (langMaybe(tracksOf(C.TRACK_TYPE_AUDIO), audioWant)) return;            // the source has it in a track that isn't labelled: keep it
         if (audioAuto && langLeft(audioWant) > 0) { AppLog.add("AUDIO", "no " + audioWant + " track in this source: looking for one"); wantAudio(audioWant, true); }
     }
     /** the audio column of Other…: the three languages first (here, another source, or not found), then this file's other tracks */
-    private static class ARow { String label; TrackRef t; String lang; boolean sel, none; }
+    private static class ARow { String label; TrackRef t; String lang; boolean sel, none, maybe; }
     private List<ARow> audioRows() {
         List<ARow> rows = new ArrayList<>();
         List<TrackRef> aud = tracksOf(C.TRACK_TYPE_AUDIO);
@@ -1770,6 +1828,7 @@ public class PlayerActivity extends Activity {
         for (String k : LANGS) {
             ARow r = new ARow(); r.lang = k; r.t = langTrack(aud, k);
             if (r.t != null) { used.add(r.t); r.sel = r.t.sel; r.label = langName(k) + ("es".equals(keyOf(r.t, aud.size())) ? " · unverified" : ""); }
+            else if (langMaybe(aud, k)) { r.maybe = true; r.label = langName(k) + " · unlabelled track"; }
             else if (langLeft(k) > 0) r.label = langName(k) + " · from another source";
             else { r.label = langName(k) + " · not found"; r.none = true; }
             rows.add(r);
@@ -1943,6 +2002,7 @@ public class PlayerActivity extends Activity {
             ARow r = arows.get(idx);
             if (r.lang != null) langPicked = r.lang;                               // remembered for this title (next episodes, next time)
             if (r.t != null) { selectTrack(r.t); return; }
+            if (r.maybe) { cycleUnd(tracksOf(C.TRACK_TYPE_AUDIO)); return; }
             if (r.none) { flash("No " + langName(r.lang) + " audio found for this title", 2200); return; }
             closeMenu(); wantAudio(r.lang, false);
         });

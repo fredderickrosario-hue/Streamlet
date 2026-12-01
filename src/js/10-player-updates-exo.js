@@ -275,13 +275,38 @@ async function fetchSegments(ctx){
     segCache.set(key, out); return out;
   } catch { return null; }
 }
+/* more sources for French and Latino Spanish: Torrentio asked once more with its French and Mexican sites, those languages first
+   (most setups leave those sites off, so a title often has few or no French / Latino sources in the normal list) */
+async function langMore(ctx){
+  const a = typeof tioAddon === 'function' && tioAddon(); if (!a || !ctx || !rdKey()) return [];
+  const id = streamIds(ctx.id, ctx).find(x => /^tt\d+/.test(String(x || ''))); if (!id) return [];
+  const c = tioCfg(), base = TIO_PROV.filter(p => p[2] !== 'f').map(p => p[0]);
+  const prov = [...new Set([...((c.providers || []).length ? c.providers : base), 'torrent9', 'cinecalidad'])];
+  const url = tioUrl({...c, providers:prov, language:['french', 'latino']}).replace(/\/manifest\.json$/, '');
+  const r = await getJSON(`${url}/stream/${ctx.type === 'movie' ? 'movie' : 'series'}/${enc(id)}.json`);
+  const list = ((r && r.streams) || []).filter(x => x && x.url && !/\.m3u8/i.test(x.url));
+  return ctx.ep ? epClean(list, ctx.sid || id, ctx.ep.parts) : list;
+}
+/* the sources the player can move to for each language, best first, and what each source says it has */
+function langTable(s, pool){
+  const out = {tags:{[s.url]:srcAudio(s)}};
+  const cap = Number(lsGet('streamlet.ui', {}).maxQ) || 99999, r0 = Math.min(resOf(s) || 1080, cap), cached = x => /\[[A-Z]{2}\+\]|cached|\u26A1/i.test(String(x.name || '') + ' ' + String(x.title || '')) ? 0 : 1;
+  for (const L of ['en', 'fr', 'es']) {
+    out[L] = pool.filter(x => x.url !== s.url && !isBadStream(x)).map(x => [x, audioFit(x, L)]).filter(([, f]) => f < 9)
+      .sort((a, b) => a[1] - b[1] || cached(a[0]) - cached(b[0]) || Math.abs(Math.min(resOf(a[0]) || 1080, cap) - r0) - Math.abs(Math.min(resOf(b[0]) || 1080, cap) - r0))
+      .slice(0, 6).map(([x, f]) => { out.tags[x.url] = srcAudio(x); return {url:x.url, v:L === 'es' && f > 0 ? 0 : 1}; });
+  }
+  return out;
+}
 async function playNative(s, title, ctx){
   const N = nativePlayer();
   let subs = [];
   const segP = ctx && ctx.offline ? Promise.resolve(null) : withTimeout(fetchSegments(ctx), 2500).catch(() => null);
   const qc = /^(TVA\+|Radio-Canada|ICI TOU\.TV|Noovo|Télé-Québec)/.test(String(s.name || '')) || /^qc:/.test(String(ctx && ctx.id || ''));   // Québec sources: only their own FR-CA captions
+  let moreDone = false; const moreP = qc || (ctx && ctx.offline) ? Promise.resolve([]) : withTimeout(langMore(ctx), 9000).catch(() => []).then(x => { moreDone = true; return x; });
   if (ctx && !ctx.offline && !qc) { try { subs = await withTimeout(collectSubs(ctx), 5000); } catch {} }   // a downloaded file brings its own subtitles
   const segs = await segP;
+  await Promise.race([moreP, sleep(1500)]);                                 // the extra sources: waited for a moment at most, the rest reaches the player while it plays
   for (const sub of (s.subtitles || [])) subs.push({url:sub.url, lang:sub.lang || 'eng', label:sub.label, flat:sub.flat});
   const pref = qc ? 'fr' : effSub() !== 'off' ? effSub() : null;          // Québec: FR-CA on by default
   subs.sort((a, b) => (pref && sameLang(b.lang, pref) ? 1 : 0) - (pref && sameLang(a.lang, pref) ? 1 : 0));
@@ -301,16 +326,12 @@ async function playNative(s, title, ctx){
     const alts = autoPickOn() ? ((ctx && ctx._list) || []).filter(x => x && x !== s && x.url && !isBadStream(x) && !/\.m3u8/i.test(x.url)).slice(0, 4) : [];   // automatic pick: the player moves to these by itself if this one keeps failing
     const expectMs = ctx && ctx.ep && !qc ? (parseInt(ctx.ep.runtime, 10) || 0) * 60000 : 0;
     /* audio language: for English, French and Spanish (Latino) the player can move to a source that has it, at the same spot */
-    const pool = ((ctx && ctx._list) || []).filter(x => x && x.url && !/\.m3u8/i.test(x.url)), langAlts = {tags:{[s.url]:srcAudio(s)}};
-    if (!qc && !(ctx && ctx.offline)) {
-      const cap = Number(lsGet('streamlet.ui', {}).maxQ) || 99999, r0 = Math.min(resOf(s) || 1080, cap), cached = x => /\[[A-Z]{2}\+\]|cached|\u26A1/i.test(String(x.name || '') + ' ' + String(x.title || '')) ? 0 : 1;
-      for (const L of ['en', 'fr', 'es']) {
-        langAlts[L] = pool.filter(x => x !== s && !isBadStream(x)).map(x => [x, audioFit(x, L)]).filter(([, f]) => f < 9)
-          .sort((a, b) => a[1] - b[1] || cached(a[0]) - cached(b[0]) || Math.abs(Math.min(resOf(a[0]) || 1080, cap) - r0) - Math.abs(Math.min(resOf(b[0]) || 1080, cap) - r0))
-          .slice(0, 5).map(([x, f]) => { langAlts.tags[x.url] = srcAudio(x); return {url:x.url, v:L === 'es' && f > 0 ? 0 : 1}; });
-      }
-    }
+    const pool = ((ctx && ctx._list) || []).filter(x => x && x.url && !/\.m3u8/i.test(x.url));
+    const addMore = list => { let n = 0; for (const x of list) if (!pool.some(y => y.url === x.url)) { pool.push(x); n++; } return n; };
+    if (moreDone) addMore(await moreP);
+    const langAlts = qc || (ctx && ctx.offline) ? {tags:{[s.url]:srcAudio(s)}} : langTable(s, pool);
     const want = titleLang(itemId) || (effAudio() === 'any' ? null : code2(effAudio())), audioWant = !qc && ['en', 'fr', 'es'].includes(want) ? want : '';   // the episode's length: the player moves on from a file far longer or shorter (another / a double episode)
+    if (!moreDone && N.langMore) moreP.then(list => { if (addMore(list)) N.langMore({json:JSON.stringify(langTable(s, pool))}).catch(() => {}); });   // arrived after the start: handed to the player
     const r = await N.play({langAlts:JSON.stringify(langAlts), audioWant, audioAuto:autoPickOn() && !qc, expectMs, nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), accent2:(getComputedStyle(document.documentElement).getPropertyValue('--acc2') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null});
     const byUrl = r && r.url && r.url !== s.url ? pool.find(x => x.url === r.url) : null;                 // a language change moved to another source
     const used = byUrl || (r && r.alt >= 0 && alts[r.alt] ? alts[r.alt] : s);      // the player may have moved to a backup source by itself

@@ -221,6 +221,10 @@ public class ExoPlayerPlugin extends Plugin {
     @PluginMethod
     public void clearLog(PluginCall call) { AppLog.clear(); call.resolve(); }
 
+    /** more sources per language for the video playing (found after it started) */
+    @PluginMethod
+    public void langMore(PluginCall call) { PlayerActivity.addLang(call.getString("json")); call.resolve(); }
+
     /* ---- downloads (phone app): Android's download manager keeps going in the background, with its own notification ----
        Files go to the app's own folder (Android/data/app.streamlet.tv/files/Streamlet): no storage permission, removed with the app. */
     private File dlDir() { File d = new File(getContext().getExternalFilesDir(null), "Streamlet"); if (!d.exists()) d.mkdirs(); return d; }
