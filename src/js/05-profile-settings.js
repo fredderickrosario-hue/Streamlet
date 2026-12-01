@@ -49,7 +49,7 @@ function settingsFillAll(){
     mn.disabled = !sv.checked;
     sv.onchange = () => { $('#rowSaverMin').hidden = !sv.checked; lsSet('streamlet.ui', {...lsGet('streamlet.ui', {}), saver:sv.checked}); mn.disabled = !sv.checked; try { if (window.saverArm) { if (sv.checked) saverArm(); else { saverStop(); saverArm(); } } } catch {} };
     mn.onchange = () => { lsSet('streamlet.ui', {...lsGet('streamlet.ui', {}), saverMin:+mn.value}); try { if (window.saverArm) saverArm(); } catch {} }; }
-  for (const [id, k, d] of [['#setAutoNext', 'autonext', true], ['#setAutoSkip', 'autoskip', false], ['#setHw', 'hw', true], ['#setFps', 'fps', true], ['#setTun', 'tunnel', false], ['#setPass', 'pass', true]]) {
+  for (const [id, k, d] of [['#setAutoNext', 'autonext', true], ['#setStill', 'still', true], ['#setAutoSkip', 'autoskip', false], ['#setHw', 'hw', true], ['#setFps', 'fps', true], ['#setTun', 'tunnel', false], ['#setPass', 'pass', true]]) {
     const el = $(id); el.checked = u[k] === undefined ? d : u[k] !== false && !!u[k];
     el.onchange = () => { lsSet('streamlet.ui', {...lsGet('streamlet.ui', {}), [k]:el.checked}); };
   }
@@ -292,7 +292,7 @@ function editProfile(id, openCat){
   const save = h('button', {class:'btn', type:'button', onclick:() => {
     if (!name.value.trim()) { toast('Give it a name.'); name.focus(); return; }
     pr.name = name.value.trim();
-    const i = profiles.findIndex(x => x.id === pr.id); if (i >= 0) profiles[i] = pr; else profiles.push(pr);
+    const i = profiles.findIndex(x => x.id === pr.id); if (i >= 0) profiles[i] = pr; else { profiles.push(pr); tasteMark(pr.id); }   // new: asked what it likes the first time it opens
     if (profile && profile.id === pr.id) profile = pr;
     saveProfiles(); launcherDirty = true; close();
   }}, isNew ? 'Create profile' : 'Save');

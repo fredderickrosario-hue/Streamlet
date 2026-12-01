@@ -37,7 +37,8 @@ public class ExoPlayerPlugin extends Plugin {
     static String usedUrl = null, langPicked = null;   // the source playing at the end (a language change can move to another one) and a language picked in the player
     static int altUsed = -1;                 // which of the backup sources the player ended on (-1: the one it was given)
     static long subDelay = Long.MIN_VALUE;   // set by the player when it knows the subtitle delay
-    static boolean autoNext = false;
+    static boolean autoNext = false, byTimer = false, touched = false;   // byTimer: the countdown ran out; touched: someone pressed a key during the episode
+    static long cancelAt = 0;                // Back while the player waited for the next episode: that episode doesn't start
     static int pickSeason = -1, pickEpisode = -1;   // set when the viewer picks another episode inside the player
 
     @Override
@@ -223,6 +224,9 @@ public class ExoPlayerPlugin extends Plugin {
 
     /** more sources per language for the video playing (found after it started) */
     @PluginMethod
+    public void closePlayer(PluginCall call) { PlayerActivity.closeWaiting(); call.resolve(); }
+
+    @PluginMethod
     public void langMore(PluginCall call) { PlayerActivity.addLang(call.getString("json")); call.resolve(); }
 
     /* ---- downloads (phone app): Android's download manager keeps going in the background, with its own notification ----
@@ -342,6 +346,10 @@ public class ExoPlayerPlugin extends Plugin {
             pending.reject("replaced");
             pending = null;
         }
+        if (call.getBoolean("fromNext", false) && cancelAt > 0 && System.currentTimeMillis() - cancelAt < 60000) {   // the viewer left while it was on its way
+            cancelAt = 0; JSObject o = new JSObject(); o.put("cancelled", true); call.resolve(o); return;
+        }
+        cancelAt = 0;
         long start = call.getData().optLong("startMs", 0L);       // call.getLong() ignores numbers the JSON parser reads as Integer, so every resume started at 0
         JSArray subs = call.getArray("subtitles", new JSArray());
 
@@ -381,6 +389,7 @@ public class ExoPlayerPlugin extends Plugin {
         i.putExtra("wnTitle", call.getString("wnTitle", ""));
         i.putExtra("wnPoster", call.getString("wnPoster", ""));
         i.putExtra("bgArt", call.getString("bgArt", ""));
+        i.putExtra("askStill", call.getBoolean("askStill", false));
 
         call.setKeepAlive(true);
         pending = call;
@@ -403,7 +412,7 @@ public class ExoPlayerPlugin extends Plugin {
         o.put("ended", false);
         o.put("failed", true);
         if (subDelay != Long.MIN_VALUE) o.put("subDelay", subDelay);
-        subDelay = Long.MIN_VALUE; autoNext = false; pickSeason = -1; pickEpisode = -1;
+        subDelay = Long.MIN_VALUE; autoNext = false; byTimer = false; touched = false; pickSeason = -1; pickEpisode = -1;
         o.put("next", next);
         o.put("alt", altUsed); altUsed = -1;
         if (usedUrl != null) o.put("url", usedUrl); if (langPicked != null) o.put("lang", langPicked); usedUrl = null; langPicked = null;
@@ -419,12 +428,12 @@ public class ExoPlayerPlugin extends Plugin {
         o.put("duration", duration);
         o.put("ended", ended);
         if (subDelay != Long.MIN_VALUE) o.put("subDelay", subDelay);
-        o.put("autoNext", autoNext);
+        o.put("autoNext", autoNext); o.put("byTimer", byTimer); o.put("touched", touched);
         o.put("alt", altUsed); altUsed = -1;
         if (usedUrl != null) o.put("url", usedUrl); if (langPicked != null) o.put("lang", langPicked); usedUrl = null; langPicked = null;
         if (pickEpisode >= 0) { JSObject pk = new JSObject(); pk.put("season", pickSeason); pk.put("episode", pickEpisode); o.put("pick", pk); }
         pickSeason = -1; pickEpisode = -1;
-        subDelay = Long.MIN_VALUE; autoNext = false;
+        subDelay = Long.MIN_VALUE; autoNext = false; byTimer = false; touched = false;
         pending.resolve(o);
         pending = null;
     }

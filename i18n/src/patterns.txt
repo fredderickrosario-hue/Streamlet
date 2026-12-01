@@ -32,3 +32,6 @@
 ^(\d+) profiles?$ ||| $1 profil(s) ||| $1 perfil(es)
 ^Update available: (v[\d.]+)$ ||| Mise à jour disponible : $1 ||| Actualización disponible: $1
 ^you have (v[\d.]+)$ ||| vous avez $1 ||| tienes $1
+^(\d+) movies?$ ||| $1 film(s) ||| $1 película(s)
+^(\d+) of (\d+) watched$ ||| $1 sur $2 vus ||| $1 de $2 vistas
+^Done · (\d+)$ ||| Terminé · $1 ||| Listo · $1

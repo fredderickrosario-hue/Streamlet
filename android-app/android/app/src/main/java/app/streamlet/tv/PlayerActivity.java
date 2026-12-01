@@ -186,7 +186,7 @@ public class PlayerActivity extends Activity {
     private final Runnable nextTick = new Runnable() { @Override public void run() {
         if (!nextOn) return;
         nextSecs--;
-        if (nextSecs <= 0) { ExoPlayerPlugin.autoNext = true; finishWith(true); return; }
+        if (nextSecs <= 0) { ExoPlayerPlugin.autoNext = true; ExoPlayerPlugin.byTimer = true; finishWith(true); return; }
         if (nextCount != null) nextCount.setText("Starting in " + nextSecs + " s");
         handler.postDelayed(this, 1000);
     } };
@@ -278,7 +278,7 @@ public class PlayerActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         { PlayerActivity old = live == null ? null : live.get(); live = new java.lang.ref.WeakReference<>(this);
-          if (old != null && old != this && !old.isFinishing()) { old.reported = true; old.handler.removeCallbacksAndMessages(null); AppLog.add("PLAYER", "a new video replaced the one still opening"); old.finish(); } }
+          if (old != null && old != this && !old.isFinishing()) { boolean h = old.handing; old.reported = true; old.handler.removeCallbacksAndMessages(null); AppLog.add("PLAYER", h ? "the next episode took over" : "a new video replaced the one still opening"); if (h) old.handler.postDelayed(old::finish, 700); else old.finish(); } }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("streamlet_player", MODE_PRIVATE);
         root = new FrameLayout(this);
@@ -305,7 +305,7 @@ public class PlayerActivity extends Activity {
         String nt = in.getStringExtra("nextTitle"); nextTitle = nt == null ? "" : nt;
         autoRecover = in.getBooleanExtra("autoPick", false);
         try { alts = new JSONArray(in.getStringExtra("alts") == null ? "[]" : in.getStringExtra("alts")); } catch (Exception e) { alts = new JSONArray(); }
-        autoNextOn = in.getBooleanExtra("autoNext", true); autoSkipOn = in.getBooleanExtra("autoSkip", false);
+        autoNextOn = in.getBooleanExtra("autoNext", true); autoSkipOn = in.getBooleanExtra("autoSkip", false); askStill = in.getBooleanExtra("askStill", false);
         isEpisode = in.getBooleanExtra("episode", false);
         try {                                                                  // intro / recap / credits times from the intro database
             String sg = in.getStringExtra("segs");
@@ -2517,8 +2517,41 @@ public class PlayerActivity extends Activity {
         reported = true;
         wnSync(ended);
         ExoPlayerPlugin.subDelay = subDelayMs;
+        boolean pick = ExoPlayerPlugin.pickEpisode >= 0, more = ExoPlayerPlugin.autoNext || pick;
+        ExoPlayerPlugin.touched = touched;
         ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked; ExoPlayerPlugin.finished(ended && lastDur > 0 ? lastDur : lastPos, lastDur, ended);
+        if (more) { handOff(pick ? "" : nextTitle); return; }
         finish();
+    }
+
+    /* ---- another episode is on its way: this player stays up (paused, dimmed, spinning) until the new one covers it,
+       so the app never flashes in between. Back leaves; nothing coming within 30 s closes it ---- */
+    boolean handing = false;
+    private void handOff(String label) {
+        handing = true;
+        if (player != null) { player.pause(); player.setVolume(0f); }
+        handler.removeCallbacksAndMessages(null);
+        if (controlsOn) { controls.setVisibility(View.GONE); controlsOn = false; }
+        if (menuOn && menuLayer != null) { menuLayer.removeAllViews(); menuLayer.setVisibility(View.GONE); menuOn = false; }
+        if (segBtn != null) segBtn.setVisibility(View.GONE);
+        if (nextLayer != null) { nextLayer.removeAllViews(); nextLayer.setVisibility(View.GONE); }
+        FrameLayout w = new FrameLayout(this);
+        w.setBackgroundColor(0xD9000000);
+        w.setClickable(true);
+        root.addView(w, new FrameLayout.LayoutParams(-1, -1));
+        View sp = new Spin(this);
+        w.addView(sp, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        TextView t = text(label.isEmpty() ? "Loading…" : label, 18, true);
+        t.setAlpha(.85f); t.setGravity(Gravity.CENTER); t.setEllipsize(TextUtils.TruncateAt.END);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER); lp.topMargin = dp(110);
+        w.addView(t, lp);
+        nextOn = false;
+        handler.postDelayed(() -> { if (!isFinishing()) finish(); }, 30000);
+    }
+    /** the app couldn't start the next episode: the waiting player goes */
+    static void closeWaiting() {
+        final PlayerActivity a = live == null ? null : live.get();
+        if (a != null && a.handing && !a.isFinishing()) a.runOnUiThread(a::finish);
     }
 
     /** the video ended: offer the next episode (starts by itself in a few seconds) or just leave */
@@ -2531,6 +2564,7 @@ public class PlayerActivity extends Activity {
     /** the next-episode card: starts by itself after a countdown. In the credits the video keeps playing behind it */
     private void showNext(boolean inCredits) {
         if (nextOn) return;
+        if (askStill && !touched) { showStill(inCredits); return; }
         nextOn = true; nextInCredits = inCredits;
         nextSecs = inCredits ? 10 : 8;
         if (inCredits) { if (controlsOn) hideControls(); } else { controls.setVisibility(View.GONE); controlsOn = false; }
@@ -2564,6 +2598,50 @@ public class PlayerActivity extends Activity {
         go.requestFocus();
         if (autoNextOn) handler.postDelayed(nextTick, 1000);
     }
+    /** episodes have played in a row with no one touching the remote: nothing more starts until someone answers.
+        The video pauses (no playing to an empty room) and the screen may sleep */
+    private boolean askStill = false, touched = false;
+    private void showStill(boolean inCredits) {
+        nextOn = true; nextInCredits = false;
+        if (player != null) player.pause();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (inCredits) { if (controlsOn) hideControls(); } else { controls.setVisibility(View.GONE); controlsOn = false; }
+        handler.removeCallbacks(hideRun);
+        if (segBtn != null) { segBtn.setVisibility(View.GONE); segMode = 0; }
+        nextCount = null;
+        nextLayer.removeAllViews();
+        nextLayer.setVisibility(View.VISIBLE);
+        nextLayer.setClipChildren(false); nextLayer.setClipToPadding(false);
+        nextLayer.setBackgroundColor(0x99000000);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setClipChildren(false); card.setClipToPadding(false);
+        card.setPadding(dp(36), dp(30), dp(36), dp(28));
+        GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xF2161622, 0xF20B0B12});
+        cb.setCornerRadius(dp(26));
+        card.setBackground(cb);
+        TextView h1 = text("Are you still watching?", 24, true);
+        TextView h2 = text(nextTitle.isEmpty() ? "" : "Up next: " + nextTitle, 15, false); h2.setAlpha(.7f); h2.setEllipsize(TextUtils.TruncateAt.END);
+        h2.setPadding(0, dp(8), 0, dp(20));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setClipChildren(false); row.setClipToPadding(false);                  // the focused pill grows: never cut
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        TextView go = chip("Keep watching", true, v -> { touched = true; ExoPlayerPlugin.autoNext = true; finishWith(true); });
+        TextView no = chip("Stop", false, v -> finishWith(true));
+        row.addView(go); row.addView(no);
+        card.addView(h1); card.addView(h2); card.addView(row);
+        nextLayer.addView(card, new FrameLayout.LayoutParams(dp(520), -2, Gravity.CENTER));
+        go.requestFocus();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN) touched = true;                  // someone is there: no "still watching?" this episode
+        return super.dispatchKeyEvent(e);
+    }
+
     /** "Not now" during the credits: the card goes, the credits play on, and at the end it's back to the show */
     private void dismissNext() {
         nextOn = false; nextInCredits = false; nextRefused = true; creditsDismissed = true;
@@ -2586,12 +2664,15 @@ public class PlayerActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) touched = true;
+        if (handing) return true;
         if (controlsOn) scheduleHide();
         return super.dispatchTouchEvent(ev);
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (handing) { if (keyCode == KeyEvent.KEYCODE_BACK) { ExoPlayerPlugin.cancelAt = System.currentTimeMillis(); finish(); } return true; }   // waiting for the next episode: Back cancels it
         if (errOn) {                                                 // failed-source dialog: Back leaves, everything else moves between its two buttons
             if (keyCode == KeyEvent.KEYCODE_BACK) { failAndLeave(false); return true; }
             handler.removeCallbacks(tick); if (errNextLabel != null) errNextLabel.setText("Try next source");
@@ -2638,6 +2719,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (handing) { ExoPlayerPlugin.cancelAt = System.currentTimeMillis(); finish(); return; }
         if (menuOn) { closeMenu(); return; }
         if (controlsOn) { hideControls(); return; }
         finishWith(false);

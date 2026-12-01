@@ -50,7 +50,7 @@ const LAYER_CLOSERS = {
   load:   () => { $('#loadov').hidden = true; if (!loadFinishing) loadCancelled = true; },
   panel:  () => { $('#ppanel').hidden = true; $('#pback').hidden = true; showBar(); },
   player: () => stopPlayer(),
-  detail: () => { $('#detail').hidden = true; document.body.style.overflow = ''; if (!$('#home').hidden) renderCW(); },
+  detail: () => { if (detHist.length) { detRestore(); return; } detView = null; $('#detail').hidden = true; document.body.style.overflow = ''; if (!$('#home').hidden) renderCW(); },   // a page under it: back to that page
   editor: () => { $('#spaceEd').hidden = true; applyTheme(spaceTheme(cur)); try { if (!$('#settings').hidden) spacesList(); } catch {} },
   pedit:  () => { $('#profEd').hidden = true; if (!$('#me').hidden) renderMe(); },
   menu:   () => { $('#menu').hidden = true; },

@@ -509,7 +509,7 @@ function revealEl(el, dir, rep, tv, edge){
 function firstFocus(root, list){
   list = list || focusables(root);
   const pick = sel => list.find(el => el.matches(sel));
-  return pick('#pPlay') || pick('.dacts2 .hb.p') || pick('.kkey') || pick('.tvhero .hb.p') || pick('.resbtn') || pick('.dsec .chip.on') || pick('.ep, .scard') || pick('.stile:not(.new), .space, .ptile, #exStay, .sec .btn, .stream, .opt, .gbtn') || pick('.card, .cwb') || list[0];
+  return pick('#pPlay') || pick('.dacts2 .hb.p') || pick('.xcol .xgo') || pick('.xpg .xgrid .card') || pick('.kkey') || pick('.tvhero .hb.p') || pick('.resbtn') || pick('.dsec .chip.on') || pick('.ep, .scard') || pick('.stile:not(.new), .space, .ptile, #exStay, .sec .btn, .stream, .opt, .gbtn') || pick('.card, .cwb') || list[0];
 }
 let autoEl = null;
 function ensureFocus(){

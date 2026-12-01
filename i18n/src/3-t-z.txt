@@ -236,3 +236,31 @@ Screener ||| Screener ||| Screener
 Cam ||| Caméra ||| Cámara
 After Dark ||| Nuit ||| Noche
 Movie · ||| Film · ||| Película ·
+Ask if you're still watching ||| Demander si vous regardez toujours ||| Preguntar si sigues viendo
+After 3 episodes in a row without touching the remote, the next one waits for you ||| Après 3 épisodes d’affilée sans toucher à la télécommande, le suivant vous attend ||| Tras 3 episodios seguidos sin tocar el control remoto, el siguiente te espera
+Series ||| Série ||| Serie
+Actor ||| Acteur ||| Actor
+Producer ||| Production ||| Producción
+Composer ||| Musique ||| Música
+Cinematographer ||| Image ||| Fotografía
+Editor ||| Montage ||| Edición
+Creator ||| Création ||| Creación
+Born~ ||| Né(e) le~ ||| Nació el~
+Died~ ||| Mort(e) le~ ||| Murió el~
+Nothing to show for~ ||| Rien à afficher pour~ ||| Nada que mostrar de~
+Couldn't load this page right now. ||| Impossible de charger cette page pour l’instant. ||| No se pudo cargar esta página por ahora.
+Part of a series ||| Fait partie d’une saga ||| Parte de una saga
+In release order ||| Dans l’ordre de sortie ||| En orden de estreno
+▶  Up next:~ ||| ▶  À suivre :~ ||| ▶  A continuación:~
+▶  Start with~ ||| ▶  Commencer par~ ||| ▶  Empezar con~
+Coming soon ||| Bientôt ||| Próximamente
+Coming~ ||| Sortie~ ||| Estreno~
+Welcome,~ ||| Bienvenue,~ ||| Bienvenido,~
+Your recommendations ||| Vos recommandations ||| Tus recomendaciones
+What do you like? ||| Qu’est-ce que vous aimez? ||| ¿Qué te gusta?
+Pick a few movies and shows you enjoy. Home recommends from them right away. ||| Choisissez quelques films et séries que vous aimez. L’accueil vous recommande des titres à partir de ceux-ci dès maintenant. ||| Elige algunas películas y series que te gusten. El inicio te recomienda títulos a partir de ellas de inmediato.
+Saving… ||| Enregistrement… ||| Guardando…
+Got it. Home now starts from what you picked ||| C’est noté. L’accueil part maintenant de vos choix ||| Listo. El inicio ahora parte de lo que elegiste
+Couldn't load titles right now. ||| Impossible de charger les titres pour l’instant. ||| No se pudieron cargar los títulos por ahora.
+Pick what you like ||| Choisir ce que vous aimez ||| Elegir lo que te gusta
+Add a TMDB key in Settings first ||| Ajoutez d’abord une clé TMDB dans les Paramètres ||| Primero agrega una clave de TMDB en Ajustes

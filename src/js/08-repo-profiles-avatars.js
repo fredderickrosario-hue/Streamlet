@@ -251,6 +251,7 @@ async function selectProfile(p){
   try { await warmSpace(sp, 8000, f => prog(f * .5)); } catch {}
   if (profile === p) { enterSpace(sp.id); if (done || pfx) { try { await homePrep(f => prog(.5 + f * .5), 6000); } catch {} } }   // a loading screen is up: keep it until the rows' pictures are in
   if (done) done();
+  if (profile === p && tasteDue(p)) setTimeout(() => { if (profile === p) openTaste(true); }, 600);   // a brand-new profile: what does it like?
 }
 
 /* watch history ("continue watching"). One entry per title; newest first.

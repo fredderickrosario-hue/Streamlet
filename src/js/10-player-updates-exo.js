@@ -301,10 +301,11 @@ function langTable(s, pool){
 async function playNative(s, title, ctx){
   const N = nativePlayer();
   let subs = [];
-  const segP = ctx && ctx.offline ? Promise.resolve(null) : withTimeout(fetchSegments(ctx), 2500).catch(() => null);
+  const pr = ctx && ctx._prep;                                                     // the next episode, made ready while the last one ended
+  const segP = ctx && ctx.offline ? Promise.resolve(null) : pr ? Promise.resolve(pr.segs) : withTimeout(fetchSegments(ctx), 2500).catch(() => null);
   const qc = /^(TVA\+|Radio-Canada|ICI TOU\.TV|Noovo|Télé-Québec)/.test(String(s.name || '')) || /^qc:/.test(String(ctx && ctx.id || ''));   // Québec sources: only their own FR-CA captions
-  let moreDone = false; const moreP = qc || (ctx && ctx.offline) ? Promise.resolve([]) : withTimeout(langMore(ctx), 9000).catch(() => []).then(x => { moreDone = true; return x; });
-  if (ctx && !ctx.offline && !qc) { try { subs = await withTimeout(collectSubs(ctx), 5000); } catch {} }   // a downloaded file brings its own subtitles
+  let moreDone = false; const moreP = (qc || (ctx && ctx.offline) ? Promise.resolve([]) : pr ? Promise.resolve(pr.more || []) : withTimeout(langMore(ctx), 9000).catch(() => [])).then(x => { moreDone = true; return x; });
+  if (ctx && !ctx.offline && !qc) { if (pr) subs = (pr.subs || []).slice(); else try { subs = await withTimeout(collectSubs(ctx), 5000); } catch {} }   // a downloaded file brings its own subtitles
   const segs = await segP;
   await Promise.race([moreP, sleep(1500)]);                                 // the extra sources: waited for a moment at most, the rest reaches the player while it plays
   for (const sub of (s.subtitles || [])) subs.push({url:sub.url, lang:sub.lang || 'eng', label:sub.label, flat:sub.flat});
@@ -319,7 +320,11 @@ async function playNative(s, title, ctx){
   const saved = ctx && histGet().find(x => x.k === `${ctx.type}|${ctx.id}`);
   const startMs = ctx && ctx.fresh || uiGet().resume === false ? 0 : saved && !saved.upnext && saved.pos > 20 ? Math.round(saved.pos * 1000) : 0;   // Settings > Playback > Resume
   const stream = {url:s.url, name:s.name, title:s.title};
-  const handle = await N.addListener('progress', e => recordProgress(ctx, stream, e.position / 1000, e.duration / 1000));
+  let prepAsked = false;
+  const handle = await N.addListener('progress', e => {
+    recordProgress(ctx, stream, e.position / 1000, e.duration / 1000);
+    if (!prepAsked && ctx && ctx.next && e.duration > 0 && (e.duration - e.position < 300000 || e.position / e.duration > .85)) { prepAsked = true; prepNext(ctx, s); }   // the last minutes: the next episode gets ready
+  });
   try {
     const epLine = ctx && ctx.ep ? `S${ctx.ep.season ?? 1}:E${ctx.ep.episode ?? ''}` + (ctx.ep.title ? ' · ' + ctx.ep.title : '') : '';
     const itemId = ctx && ctx.info && ctx.info.item.id, nextTitle = ctx && ctx.next ? `S${ctx.next.season ?? 1}:E${ctx.next.episode ?? ''}` + (ctx.next.title ? ' · ' + ctx.next.title : '') : '';
@@ -333,7 +338,7 @@ async function playNative(s, title, ctx){
     const want = titleLang(itemId) || (effAudio() === 'any' ? null : code2(effAudio())), audioWant = !qc && ['en', 'fr', 'es'].includes(want) ? want : '';   // the episode's length: the player moves on from a file far longer or shorter (another / a double episode)
     if (!moreDone && N.langMore) moreP.then(list => { if (addMore(list)) N.langMore({json:JSON.stringify(langTable(s, pool))}).catch(() => {}); });   // arrived after the start: handed to the player
     const bgArt = (ctx && ctx.info && ctx.info.item && ctx.info.item.background) || (ctx && ctx.meta && ctx.meta.background) || '';   // the show's picture (never an episode still) behind the player while it loads
-    const r = await N.play({bgArt, langAlts:JSON.stringify(langAlts), audioWant, audioAuto:autoPickOn() && !qc, expectMs, nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), accent2:(getComputedStyle(document.documentElement).getPropertyValue('--acc2') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null});
+    const r = await N.play({bgArt, fromNext:!!(ctx && ctx.fromNext), askStill:!!(ctx && ctx.next && (ctx.chain || 0) >= 2 && uiPlay('still', true)), langAlts:JSON.stringify(langAlts), audioWant, audioAuto:autoPickOn() && !qc, expectMs, nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), accent2:(getComputedStyle(document.documentElement).getPropertyValue('--acc2') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null});
     const byUrl = r && r.url && r.url !== s.url ? pool.find(x => x.url === r.url) : null;                 // a language change moved to another source
     const used = byUrl || (r && r.alt >= 0 && alts[r.alt] ? alts[r.alt] : s);      // the player may have moved to a backup source by itself
     if (r && r.lang && itemId) titleLangSet(itemId, r.lang);                  // picked in the player: this title plays in it from now on
@@ -349,36 +354,70 @@ async function playNative(s, title, ctx){
       if (r && r.duration) recordProgress(ctx, stream, r.position / 1000, r.duration / 1000, true);
       if (r && itemId && r.position > 20000) prefSet(itemId, used);
       if (r && itemId && typeof r.subDelay === 'number') { const m = mapGet('streamlet.subdelay'); if (r.subDelay) m[itemId] = r.subDelay; else delete m[itemId]; lsSet('streamlet.subdelay', m); }
-      if (r && r.autoNext && ctx && ctx.next) setTimeout(() => autoPlayNext(ctx, used), 60);
+      if (r && r.autoNext && ctx && ctx.next) {                              // episodes in a row with no one touching the remote: after the 3rd, the player asks first
+        const chain = r.byTimer && !r.touched ? (ctx.chain || 0) + 1 : 0;
+        setTimeout(() => autoPlayNext({...ctx, chain}, used), 60);
+      }
       else if (r && r.pick && ctx && ctx.eps) setTimeout(() => playEpisodeOf(ctx, r.pick.season, r.pick.episode, used), 60);
     }
-  } catch (e) { toast("Couldn't start the native player: " + ((e && e.message) || e)); }
+  } catch (e) { toast("Couldn't start the native player: " + ((e && e.message) || e)); if (ctx && ctx.fromNext && N.closePlayer) N.closePlayer().catch(() => {}); }
   finally { try { handle.remove(); } catch {} if (!$('#home').hidden) renderCW(); }
 }
 /* plays the next episode by itself: same kind of source as before when one exists */
 async function autoPlayNext(ctx, prev){
   const nx = ctx.next; if (!nx || !ctx.info) return;
-  const eps = ctx.eps, i = eps ? eps.findIndex(x => x.id === nx.id) : -1;
-  return playEpisode(ctx, nx, prev, i >= 0 ? eps.slice(i + 2, i + 6) : (ctx.rest || []).slice(1), i >= 0 ? eps[i + 1] || null : (ctx.rest || [])[0] || null);
+  const [next, rest] = epAfter(ctx, nx);
+  return playEpisode(ctx, nx, prev, rest, next);
 }
 /* the viewer picked another episode inside the player */
 function playEpisodeOf(ctx, season, episode, prev){
   const eps = ctx.eps || [], i = eps.findIndex(x => x.season === season && x.episode === episode); if (i < 0) return;
-  return playEpisode(ctx, eps[i], prev, eps.slice(i + 2, i + 6), eps[i + 1] || null);
+  return playEpisode({...ctx, chain:0}, eps[i], prev, eps.slice(i + 2, i + 6), eps[i + 1] || null);
 }
 /* plays an episode from the same kind of source as the previous one when one exists */
-async function playEpisode(ctx, nx, prev, rest, next){
+/* the sources of an episode, ranked: your kind of source first (the same release, or the same group, quality, addon) */
+async function epFetch(ctx, nx){
   const imdb = ctx.alt && ctx.alt[0] ? String(ctx.alt[0]).split(':')[0] : null;
   const alt = nx.sid ? [] : imdb ? [`${imdb}:${nx.season}:${nx.episode}`] : [], cands = nx.sid ? [nx.sid] : [nx.id, ...alt];
   const srcs = streamPool().map(a => ({a, sid:cands.find(c => supports(a, 'stream', ctx.type, c))})).filter(x => x.sid);
-  toast('Loading ' + (nx.title ? nx.title : 'episode ' + nx.episode) + '…');
   let all = [];
   await Promise.all(srcs.map(async ({a, sid}) => { try { const r = await withTimeout(getJSON(`${a.base}/stream/${ctx.type}/${enc(sid)}.json`), 12000); all.push(...(r.streams || []).filter(x => x && x.url)); } catch {} }));
-  const sig = sigOf(prev), sid = ctx.info.item.id;
-  all = rankStreams(sortByLang(epClean(all, nx.sid || cands[0], nx.parts)), sid);                                  // your source first: the same release, or the same kind (group, quality, addon)
-  const st = all.find(x => !isBadStream(x) && sigOf(x) === sig) || all.find(x => !isBadStream(x));
-  if (!st) { toast('No sources found for that episode.'); return; }
-  return playNative(st, ctx.info.item.name, {type:ctx.type, id:nx.id, info:ctx.info, alt, eps:ctx.eps, sid:nx.sid, ep:{season:nx.season, episode:nx.episode, title:nx.title, runtime:nx.runtime, parts:nx.parts, sid:nx.sid}, next:next || null, rest:rest || [], _list:all});
+  return {all:epClean(all, nx.sid || cands[0], nx.parts), alt};
+}
+const epPick = (all, ctx, prev) => {
+  const list = rankStreams(sortByLang(all.slice()), ctx.info.item.id), sig = sigOf(prev);
+  return {all:list, st:list.find(x => !isBadStream(x) && sigOf(x) === sig) || list.find(x => !isBadStream(x))};
+};
+const epCtx = (ctx, nx, alt, next, rest) => ({type:ctx.type, id:nx.id, info:ctx.info, alt, eps:ctx.eps, sid:nx.sid, ep:{season:nx.season, episode:nx.episode, title:nx.title, runtime:nx.runtime, parts:nx.parts, sid:nx.sid}, next:next || null, rest:rest || []});
+/* what comes after an episode: [next, the ones after it] */
+const epAfter = (ctx, nx) => { const eps = ctx.eps, i = eps ? eps.findIndex(x => x.id === nx.id) : -1; return i >= 0 ? [eps[i + 1] || null, eps.slice(i + 2, i + 6)] : [(ctx.rest || [])[0] || null, (ctx.rest || []).slice(1)]; };
+/* the next episode made ready near the end of this one (sources, the real file link, subtitles, intro times), so it starts at once */
+let nextPrep = null;
+async function prepNext(ctx, prev){
+  const N = nativePlayer(), nx = ctx && ctx.next;
+  if (!nx || !ctx.info || ctx.offline || (nextPrep && nextPrep.id === nx.id && Date.now() - nextPrep.at < 3 * 3600e3)) return;
+  const p = nextPrep = {id:nx.id, show:ctx.info.item.id, at:Date.now()};
+  try {
+    const {all, alt} = await epFetch(ctx, nx);
+    let st = epPick(all, ctx, prev).st;
+    for (let k = 0; st && N && k < 3; k++) {                                // Real-Debrid gets the file ready now; a packed (RAR) release is set aside for another
+      try { await withTimeout(N.resolveLink({url:st.url}), 30000); break; }
+      catch (e) { if (!/archive/.test(String((e && e.message) || e))) break; badStreams.add(st); badSet(st); st = epPick(all, ctx, prev).st; }
+    }
+    const [next, rest] = epAfter(ctx, nx), nctx = epCtx(ctx, nx, alt, next, rest);
+    const [subs, segs, more] = await Promise.all([withTimeout(collectSubs(nctx), 15000).catch(() => []), withTimeout(fetchSegments(nctx), 8000).catch(() => null), withTimeout(langMore(nctx), 20000).catch(() => [])]);
+    if (nextPrep === p) Object.assign(p, {all, alt, subs, segs, more, ready:true});
+  } catch { if (nextPrep === p) nextPrep = null; }
+}
+async function playEpisode(ctx, nx, prev, rest, next){
+  const pr = nextPrep && nextPrep.ready && nextPrep.id === nx.id && nextPrep.show === ctx.info.item.id && Date.now() - nextPrep.at < 3 * 3600e3 ? nextPrep : null;
+  if (pr) nextPrep = null;
+  const N = nativePlayer();
+  if (!pr) toast('Loading ' + (nx.title ? nx.title : 'episode ' + nx.episode) + '…');
+  const {all:found, alt} = pr || await epFetch(ctx, nx);
+  const {all, st} = epPick(found, ctx, prev);
+  if (!st) { toast('No sources found for that episode.'); if (N && N.closePlayer) N.closePlayer().catch(() => {}); return; }   // the player waiting for it closes
+  return playNative(st, ctx.info.item.name, {...epCtx(ctx, nx, alt, next, rest), _list:all, _prep:pr, chain:ctx.chain || 0, fromNext:true});
 }
 function saveProgress(force){ const v = $('#vid'); recordProgress(pl.ctx, pl.stream, v.currentTime, v.duration, force); }
 let lastRec = {k:'', t:0};

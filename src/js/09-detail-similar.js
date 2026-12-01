@@ -75,7 +75,7 @@ const listOf = (meta, key, cat) => {
 };
 function chipsSection(title, names, meta, type){
   if (!names.length) return null;
-  const box = h('div', {class:'cchips'}, names.map(n => h('button', {class:'pillx', type:'button', onclick:() => searchFor(n)}, n)));
+  const box = h('div', {class:'cchips'}, names.map(n => h('button', {class:'pillx', type:'button', onclick:() => openPerson({name:n, meta, type})}, n)));   // their page: everything they're in
   if (meta) castPics(box, meta, type).catch(() => {});
   return h('div', {class:'dsec'}, h('h4', null, title), box);
 }
@@ -280,7 +280,7 @@ function epCard(addon, type, meta, v, sorted, soon, th, hist, again){
 }
 /* TV: the lower half of an entry page: rows of episodes / sources, cast and crew, similar titles */
 function tvRowsFor(addon, type, meta, title, els, opts = {}){
-  const people = [chipsSection('Cast', listOf(meta, 'cast', 'cast'), meta, type), chipsSection('Director', listOf(meta, 'director', 'director')), chipsSection('Writer', listOf(meta, 'writer', 'writer'))].filter(Boolean);
+  const people = [chipsSection('Cast', listOf(meta, 'cast', 'cast'), meta, type), chipsSection('Director', listOf(meta, 'director', 'director'), meta, type), chipsSection('Writer', listOf(meta, 'writer', 'writer'), meta, type)].filter(Boolean);
   let simRow = null;
   if (opts.sim !== false) { const sim = h('div', {class:'dpane'}); similarPane(sim, addon, type, meta); simRow = h('section', {class:'drow dsimr'}, h('h3', {class:'drt'}, 'More like this'), sim); }
   return h('div', {class:'dp2'}, h('div', {class:'dp2in'},
@@ -297,7 +297,7 @@ function castList(meta, type){
   const key = lsGet('streamlet.tmdb', ''); if (!key) return Promise.resolve(null);
   const ck = String(meta.id) + type;
   if (!castFull.has(ck)) castFull.set(ck, tmRef(meta, type).then(r => r && r.id ? tmdbGet(`/${r.k}/${r.id}/${r.k === 'tv' ? 'aggregate_credits' : 'credits'}`, key) : null)
-    .then(c => c ? (c.cast || []).slice(0, 16).map(x => ({name:x.name, role:x.character || ((x.roles || [])[0] || {}).character || '', pic:x.profile_path ? 'https://image.tmdb.org/t/p/w185' + x.profile_path : ''})) : null)
+    .then(c => c ? (c.cast || []).slice(0, 16).map(x => ({pid:x.id, name:x.name, role:x.character || ((x.roles || [])[0] || {}).character || '', pic:x.profile_path ? 'https://image.tmdb.org/t/p/w185' + x.profile_path : ''})) : null)
     .catch(() => { castFull.delete(ck); return null; }));
   return castFull.get(ck);
 }
@@ -316,7 +316,7 @@ function tvDetails(meta, type, sorted){
     ['Writer', listOf(meta, 'writer', 'writer').slice(0, 3).join(', ')]].filter(f => f[1]);
   const cast = h('div', {class:'ddcast'});
   const names = listOf(meta, 'cast', 'cast').slice(0, 16);
-  const card = c => h('button', {class:'ccard', type:'button', onclick:() => searchFor(c.name)},
+  const card = c => h('button', {class:'ccard', type:'button', onclick:() => openPerson({name:c.name, id:c.pid, meta, type})},
     c.pic ? h('img', {src:c.pic, alt:'', loading:'lazy', decoding:'async', onerror:e => { e.target.replaceWith(h('span', {class:'cini'}, initials(c.name))); }}) : h('span', {class:'cini'}, initials(c.name)),
     h('b', null, c.name), c.role ? h('span', {class:'crole'}, c.role) : null);
   cast.append(...names.map(n => card({name:n})));
@@ -393,12 +393,42 @@ function openEpisode(addon, type, meta, v, sorted, again){
   }
 }
 
+/* the title sheet keeps a stack of views: a title opened from an actor's page or a movie series (or the other way) goes on top,
+   and Back brings the one under it back exactly as it was (same scroll, same card focused) */
+let detView = null;
+const detHist = [];
+function detStash(){
+  const d = $('#detail'), v = detView; if (!v) return;
+  v.nodes = [...d.childNodes]; v.scroll = d.scrollTop; v.cls = d.className; v.data = {...d.dataset}; v.play = v.play || playSync;
+  detHist.push(v);
+}
+function detRestore(){
+  const d = $('#detail'), v = detHist.pop(); detView = v;
+  d.className = v.cls; for (const k of Object.keys(d.dataset)) delete d.dataset[k]; Object.assign(d.dataset, v.data);
+  d.replaceChildren(...(v.nodes || [])); d.scrollTop = v.scroll || 0; if (v.top) bindScroll(d, v.top); if (v.play) playSync = v.play;
+  v.nodes = null;
+}
+/* puts a view's content in the sheet; a view that isn't on top (still loading when another one opened) keeps it for later */
+function detPut(view, nodes, keep, top){
+  view.top = top;
+  if (detView !== view) { view.nodes = nodes; return; }
+  const d = $('#detail'); d.replaceChildren(...nodes); if (keep != null) d.scrollTop = keep; if (top) bindScroll(d, top);
+}
+/* opens the sheet for a new view: on top of the one showing (stacked), or fresh */
+function detOpen(push){
+  const d = $('#detail'), stack = push && layersOpen.includes('detail') && !d.hidden && !!detView;
+  if (stack) { detStash(); d.className = 'sheet'; } else if (push) detHist.length = 0;
+  d.classList.remove('p2', 'xpg', 'xper', 'xcol');
+  const view = {}; detView = view;
+  d.hidden = false; d.scrollTop = 0; document.body.style.overflow = 'hidden'; if (push) pushLayer('detail');
+  return view;
+}
 async function openDetail(addon, type, item, opts = {}){
-  const d = $('#detail'); d.hidden = false; d.scrollTop = 0; d.classList.remove('p2'); document.body.style.overflow = 'hidden'; if (!opts.noPush) pushLayer('detail');
+  const d = $('#detail'), view = detOpen(!opts.noPush);
   let meta = {...item}, curSeason = null;
   const close = () => popLayer('detail');
   const build = withStreams => {
-    const keep = d.scrollTop;
+    const keep = detView === view ? d.scrollTop : view.scroll || 0;
     if (profile && type === 'series' && (epAll().some(r => r.itemId === meta.id) || Object.keys(pget('epRemoved', {})).some(k => k.startsWith(meta.id + '|')))) showNote(meta.id, meta.name, meta.poster, meta.background, addon.uid);      // a show you have watched from: remember it in this space
     const vids = type === 'series' && Array.isArray(meta.videos) ? meta.videos.filter(v => v && v.id) : [];
     const sorted = [...vids].sort((x, y) => ((x.season ?? 1) - (y.season ?? 1)) || ((x.episode ?? 0) - (y.episode ?? 0)));
@@ -415,8 +445,8 @@ async function openDetail(addon, type, item, opts = {}){
       meta.description ? h('p', {class:'ddesc'}, meta.description) : null,
       h('button', {class:'dmorebtn', type:'button', onclick:e => { const on = d.classList.toggle('dmore'); e.currentTarget.textContent = on ? 'Less details' : 'More details'; }}, d.classList.contains('dmore') ? 'Less details' : 'More details'),
       ph(genres.length ? h('div', {class:'dgen'}, genres.map(g => h('button', {class:'pillx', type:'button', onclick:() => searchFor(g)}, g))) : null),   // phone: shown by More details, right under the description
-      ph(chipsSection('Cast', listOf(meta, 'cast', 'cast'), meta, type)), ph(chipsSection('Director', listOf(meta, 'director', 'director'))), ph(chipsSection('Writer', listOf(meta, 'writer', 'writer'))),
-      acts, infoPanel(meta, genres), hintEl()));
+      ph(chipsSection('Cast', listOf(meta, 'cast', 'cast'), meta, type)), ph(chipsSection('Director', listOf(meta, 'director', 'director'), meta, type)), ph(chipsSection('Writer', listOf(meta, 'writer', 'writer'), meta, type)),
+      acts, collBtn(meta, type), infoPanel(meta, genres), hintEl()));
     const tvRows = (title, els) => tvRowsFor(addon, type, meta, title, els, type === 'series' && withStreams ? {after:[eoSection(meta, reloadMeta)]} : {});
     if (withStreams && sorted.length) {                                    // ---- series: seasons + episodes
       const seasons = [...new Set(sorted.map(v => v.season ?? 1))];
@@ -477,12 +507,11 @@ async function openDetail(addon, type, item, opts = {}){
       else if (autoPickOn()) { if (!(await autoPlay(type, meta.id, meta.name, base))) { const b = d.querySelector('.manualbtn'); if (b) b.click(); } }
       else { const t = d.querySelector('.dp2 .scard:not(.dis)'); if (t) t.focus({preventScroll:true}); else toast('Loading sources…'); }
     }}, playLabel());
-    playSync = () => { playEl.textContent = playLabel(); };
+    view.play = () => { playEl.textContent = playLabel(); }; if (detView === view) playSync = view.play;
     const restart = type === 'movie' ? (() => { const b = h('button', {class:'pib', type:'button', 'aria-label':'Start from the beginning', title:'Start from the beginning'}); b.innerHTML = `<svg viewBox="0 0 24 24">${IC.restart}</svg>`; b.onclick = () => { if (soon()) { toast('Not out yet.'); return; } autoPlay(type, meta.id, meta.name, {...base, fresh:true}); }; return b; })() : null;
     const dlBtn = type === 'movie' && withStreams && dlOn() ? (() => { const b = h('button', {class:'pib', type:'button', 'aria-label':'Download', title:'Download'}); b.innerHTML = `<svg viewBox="0 0 24 24">${DL_SVG}</svg>`; const x = dlGet('movie', meta.id); if (x && x.status !== 'failed') b.classList.add('on'); b.onclick = () => dlTitle(addon, meta, base); return b; })() : null;
     acts.append(playEl, ...[plainIconBtn(ico.wl, IC.mark, 'Watchlist'), plainIconBtn(ico.like, IC.heart, 'Like'), plainIconBtn(ico.seen, IC.seen, 'Watched'), restart, dlBtn].filter(Boolean));
-    d.replaceChildren(top, h('div', {class:'dwrap'}, heroBlock(meta), body));
-    d.scrollTop = keep; bindScroll(d, top);
+    detPut(view, [top, h('div', {class:'dwrap'}, heroBlock(meta), body)], keep, top);
     return {sorted};
   };
   build(false);

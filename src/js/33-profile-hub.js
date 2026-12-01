@@ -15,7 +15,8 @@ function meCard(){
           h('div', {class:'mestat'}, h('span', null, h('b', null, String(hs)), ' in progress'), h('span', null, h('b', null, String(ws)), ' in watchlist')),
           h('div', {class:'mebtns'},
             h('button', {class:'btn', type:'button', onclick:async () => { if (await kidGate(null)) showProfiles(); }}, 'Switch profile'),
-            kid ? null : h('button', {class:'btn ghost', type:'button', onclick:() => { manageProfiles = true; showProfiles(); manageProfiles = true; renderProfiles(); }}, 'Manage profiles')))),
+            kid ? null : h('button', {class:'btn ghost', type:'button', onclick:() => { manageProfiles = true; showProfiles(); manageProfiles = true; renderProfiles(); }}, 'Manage profiles'),
+            tmKey() ? h('button', {class:'btn ghost', type:'button', onclick:() => openTaste(false)}, 'Pick what you like') : null))),
       swap));
 }
 let soArmed = 0;

@@ -1,0 +1,61 @@
+/* ---------- pages in the title sheet: a person, a movie series, the taste picker (36-people-collections.js) ---------- */
+#detail.xpg{background:var(--bg)}
+.xwrap{position:relative;min-height:100%}
+.xload{display:grid;place-items:center;min-height:70vh}
+.xempty{margin-top:30px}
+.xhero{position:relative;padding:calc(66px + env(safe-area-inset-top,0px)) 18px 16px;isolation:isolate}
+.xbg{position:absolute;left:0;right:0;top:0;height:min(64vh,460px);z-index:-1;background-size:cover;background-position:center 22%;opacity:.42;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.7) 45%,transparent);mask-image:linear-gradient(to bottom,#000 0,rgba(0,0,0,.7) 45%,transparent)}
+.xbg::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,rgba(8,8,12,.75),rgba(8,8,12,.1))}
+.xhead{display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:16px;align-items:end}
+.xhead>.xtx{display:contents}
+.xhead:not(:has(.xpic)){grid-template-columns:minmax(0,1fr)}
+.xpic{grid-row:1/span 3;width:96px;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--panel2);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.xini{display:grid;place-items:center;font-size:30px;font-weight:800;color:var(--mut)}
+.xkick,.xname,.xsub{grid-column:-2}
+.xbio,.xprog,.xacts{grid-column:1/-1}
+.xkick{margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--acc)}
+.xname{margin:0;font-size:27px;line-height:1.12;font-weight:850;letter-spacing:-.3px;overflow-wrap:anywhere}
+.xsub{margin:6px 0 0;color:var(--mut);font-size:14px;line-height:1.4}
+.xbio{margin:14px 0 0;font-size:14px;line-height:1.5;color:rgba(255,255,255,.82);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.xbio.open{display:block}
+.xprog{height:5px;max-width:300px;margin:12px 0 0;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.xprog i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)))}
+.xacts{display:flex;flex-wrap:wrap;gap:10px;margin:12px -4px 0;padding:4px}
+.xgo{border:0;border-radius:999px;padding:12px 26px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xgo:disabled{opacity:.7}
+.xpg .xgrid{padding-top:10px}
+.xpg .xgrid .rsep:first-child{margin-top:0}
+/* a movie series: its number in the order, and the one you came from */
+.xnum{position:absolute;left:8px;top:8px;z-index:3;min-width:26px;height:26px;padding:0 7px;border-radius:8px;display:grid;place-items:center;
+  background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font-size:14px;font-weight:800;pointer-events:none}
+.xbar{position:absolute;left:0;right:0;bottom:0;z-index:3;height:4px;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)));pointer-events:none}
+/* taste picker: a picked title gets an accent frame and a check */
+.xchk{position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;transition:background .18s,box-shadow .18s}
+.xchk>i{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;border:2px solid rgba(255,255,255,.75);background:rgba(0,0,0,.4);opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s}
+.xchk svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.picked .xchk{background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 3px var(--acc)}
+.picked .xchk>i{opacity:1;transform:none;border-color:transparent;background:linear-gradient(135deg,var(--acc),var(--acc2,var(--acc)))}
+/* on a movie's page: the series it belongs to */
+.dcollw:empty{display:none}
+.dcoll{display:flex;align-items:center;gap:12px;width:100%;max-width:440px;margin:14px 0 2px;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.06);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.dcoll>svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--acc);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.dcolt{display:flex;flex-direction:column;min-width:0;flex:1}
+.dcolt small{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
+.dcolt b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcolgo{flex:none;font-size:24px;line-height:1;color:var(--mut)}
+/* TV: a fixed page; the header stays, the cards below are a carousel */
+body.tv #detail.xpg .xhero{padding:38px 56px 10px}
+body.tv #detail.xpg .xbg{height:100%}
+body.tv .xhead{display:flex;align-items:center;gap:26px}
+body.tv .xhead>.xtx{display:block;min-width:0;flex:1}
+body.tv .xpic{width:112px}
+body.tv .xname{font-size:34px}
+body.tv .xbio{-webkit-line-clamp:3;max-width:min(760px,70%);cursor:default}
+body.tv .xacts{margin-top:14px}
+body.tv #detail.xpg .rgrid{padding:6px 52px 40px}
+body.tv .dcoll{max-width:420px;margin-top:16px}
+/* the year and the role under each card (hidden on cards elsewhere) */
+.xgrid .card>.s{display:block !important;margin-top:6px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tv .xgrid .card>.s{margin-top:8px;font-size:13px}

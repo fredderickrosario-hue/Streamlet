@@ -217,9 +217,9 @@ async function tmMine(c, extra, only){
   }
   if (c.mine === 'byw') {
     // three different titles you watched lately (the pick changes each day); someone new gets "because you might like" a trending title
-    const pool = tmShuffle(S.watched.slice(0, 10), tmDay() + tmPid()), seed = pool[c.n];
+    const byW = S.watched.length > c.n, pool = tmShuffle((byW ? S.watched : S.liked).slice(0, 10), tmDay() + tmPid()), seed = pool[c.n];   // nothing watched yet: what you liked (a new profile's picks)
     if (seed) {
-      const t = await tmIdOf(seed.id); if (t) { const recs = (await tmRecsOf(t.k, t.id)).filter(notMine).filter(kindOK); if (recs.length >= 4) return {name:'Because you watched ' + seed.name, metas:await toMetas(recs.slice(0, 20))}; }
+      const t = await tmIdOf(seed.id); if (t) { const recs = (await tmRecsOf(t.k, t.id)).filter(notMine).filter(kindOK); if (recs.length >= 4) return {name:(byW ? 'Because you watched ' : 'Because you liked ') + seed.name, metas:await toMetas(recs.slice(0, 20))}; }
     }
     const tr = await tmLimit(() => tmdbGet(`/trending/${trend}/week`, tmKey())), picks = tmShuffle((tr.results || []).map(x => ({...x, media_type:x.media_type || only})).filter(x => x.poster_path && (x.media_type === 'movie' || x.media_type === 'tv')), tmDay() + 7);
     const p = picks[c.n]; if (!p) return {metas:[]};
