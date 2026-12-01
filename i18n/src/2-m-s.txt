@@ -205,6 +205,7 @@ Real-Debrid turns Torrentio's torrents into videos Streamlet can play ||| Real-D
 Reality ||| Téléréalité ||| Reality
 Received from your phone ||| Reçu de votre téléphone ||| Recibido de tu teléfono
 Recent searches ||| Recherches récentes ||| Búsquedas recientes
+Suggestions ||| Suggestions ||| Sugerencias
 Recently added ||| Ajouts récents ||| Agregados recientemente
 Recommendations from your history (TMDB rows) ||| Recommandations selon votre historique (rangées TMDB) ||| Recomendaciones según tu historial (filas de TMDB)
 Recommended for you ||| Recommandé pour vous ||| Recomendado para ti

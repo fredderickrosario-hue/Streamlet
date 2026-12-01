@@ -160,3 +160,8 @@ body.tv #mlTabs .chip.on{background:rgba(255,255,255,.92);border-color:transpare
 body.tv .poster.wide.bare{background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.03))}
 /* New & Hot top 10 on wide art: the rank sits top left, clear of the title written in the picture */
 body.tv .poster.wide .nhrank{top:10px;bottom:auto;left:12px;font-size:24px;padding:4px 10px 5px;border-radius:10px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px)}
+
+/* The show page's More like this / cast grids flashed black on TVs when the first card of a line was focused or left.
+   Three things that make a weak TV GPU redraw everything were in play there: Home (with its moving hero) kept being drawn
+   under the show page, the grids faded their bottom with a mask, and the first card's zoom touched the grid's edge */
+body.tv:has(#detail:not([hidden])) #home,body.tv:has(#episode:not([hidden])) #home{visibility:hidden}

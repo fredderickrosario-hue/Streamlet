@@ -243,7 +243,8 @@ async function selectProfile(p){
   document.body.classList.toggle('kids', !!p.kids);
   if (p.kids) await kidsReady();
   const st = uiGet(), last = st.startup === 'launcher' ? null : st.startup === 'space' ? st.startSpace : pget('last', null);   // Settings > General > Startup
-  const sp = last && spacesFor().find(x => x.id === last) || (p.kids ? spacesFor()[0] : null);
+  const list = spacesFor();
+  const sp = last && list.find(x => x.id === last) || (st.startup === 'launcher' && !p.kids ? null : list.find(x => x.id === pget('last', null)) || list[0]);   // a space that's gone (removed, or renamed by a sync): the profile's last one, else the first
   if (!sp) { showLauncher(); return; }
   const done = (!pfx && !document.getElementById('intro') && !$('#profiles').hidden) ? warmCover(profile.name) : null;   // the boot logo / the profile animation already cover the wait
   const prog = f => { try { if (done && done.set) done.set(f); if (loadProg) loadProg(f); } catch {} };

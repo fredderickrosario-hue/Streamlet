@@ -181,13 +181,13 @@ body.tv .pecol-r::-webkit-scrollbar{display:none}
 body.tv.srchpg:not(.launch){overflow:hidden}
 body.tv.srchpg:not(.launch) main{padding-bottom:0}
 body.tv #search:not([hidden]){display:flex;gap:30px;height:calc(var(--vh,1vh) * 100);box-sizing:border-box;padding:calc(var(--vh,1vh) * 3.5) 28px 0 0;overflow:hidden}
-body.tv #search .skb{flex:0 0 330px;display:flex;flex-direction:column;min-height:0;height:100%}
-body.tv #search .sbox{height:46px;font-size:18px;margin-bottom:10px;flex:0 0 auto}
-body.tv #search .kgrid{grid-template-columns:repeat(6,1fr);gap:5px;flex:0 0 auto;padding:2px}
-body.tv #search .kkey{height:40px;font-size:16px;border-radius:10px}
-body.tv #search .kkey.wide{font-size:12px}
+body.tv #search .skb{flex:0 0 280px;display:flex;flex-direction:column;min-height:0;height:100%}
+body.tv #search .sbox{height:40px;font-size:16px;margin-bottom:8px;flex:0 0 auto;padding:0 14px;border-radius:12px}
+body.tv #search .kgrid{grid-template-columns:repeat(6,1fr);gap:4px;flex:0 0 auto;padding:2px}
+body.tv #search .kkey{height:34px;font-size:14px;border-radius:9px}
+body.tv #search .kkey.wide{font-size:11px}
 body.tv #search .kkey:focus-visible{transform:none;background:rgba(255,255,255,.22);outline:3px solid #fff;outline-offset:-3px}
-body.tv #search .srecent{flex:1 1 auto;min-height:0;overflow-y:auto;margin-top:14px;padding:2px;scrollbar-width:none}
+body.tv #search .srecent{flex:1 1 auto;min-height:0;overflow-y:auto;margin-top:12px;padding:2px;scrollbar-width:none}
 body.tv #search .srecent::-webkit-scrollbar{display:none}
 .srhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 6px;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
 .srclear{border:0;background:none;color:var(--mut);font:inherit;font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px}
@@ -195,7 +195,7 @@ body.tv #search .srecent::-webkit-scrollbar{display:none}
 .srq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srico{flex:0 0 16px;height:16px;background:currentColor;opacity:.6;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat}
 .srq:focus-visible,.srclear:focus-visible{outline:3px solid #fff;outline-offset:-3px;background:rgba(255,255,255,.14)}
-body.tv #search .sres{flex:1 1 auto;min-width:0;height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:0 8px 8vh 8px;margin:0 -8px}
+body.tv #search .sres{flex:1 1 auto;min-width:0;height:100%;overflow:hidden;scrollbar-width:none;padding:0 8px 8vh 8px;margin:0 -8px}   /* a carousel: it never scrolls */
 body.tv #search .sres::-webkit-scrollbar{display:none}
 body.tv #search .sres .tspace{height:0}
 body.tv #search .sres .rhead{margin-top:0}
@@ -364,7 +364,7 @@ body.tv #detail .ddfacts{display:grid;grid-template-columns:auto 1fr;gap:10px 22
 body.tv #detail .ddfacts dt{color:#9ea2b3;font-weight:650}
 body.tv #detail .ddfacts dd{margin:0;color:#fff;font-weight:650}
 body.tv #detail .ddr{display:flex;flex-direction:column;min-height:0}
-body.tv #detail .ddcast{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;align-content:start;min-height:0;overflow-y:auto;scrollbar-width:none;padding:6px 64px 30px 6px;margin:-6px 0 0 -6px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent)}
+body.tv #detail .ddcast{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;align-content:start;min-height:0;overflow-y:auto;scrollbar-width:none;padding:6px 64px 30px 16px;margin:-6px 0 0 -16px}
 body.tv #detail .ddcast::-webkit-scrollbar{display:none}
 body.tv #detail .ccard{display:flex;flex-direction:column;gap:3px;padding:0 0 6px;background:none;border:0;border-radius:12px;color:#fff;font:inherit;text-align:left;cursor:pointer}
 body.tv #detail .ccard img, body.tv #detail .ccard .cini{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;margin:0 0 6px;background:rgba(255,255,255,.07)}
@@ -375,7 +375,7 @@ body.tv #detail .ccard:focus-visible{outline:3px solid #fff;outline-offset:3px}
 /* TV More like this tab: a grid that fills the tab and scrolls */
 body.tv #detail .dtabtv .dsimr{margin:0}
 body.tv #detail .dtabtv .dsimr .dpane{height:calc(var(--vh,1vh) * 88 - 86px);display:flex;flex-direction:column}
-body.tv #detail .dtabtv .dsim{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px 16px;align-content:start;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 64px 30px 8px;margin:-8px 0 0 -8px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent)}
+body.tv #detail .dtabtv .dsim{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px 16px;align-content:start;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 64px 30px 18px;margin:-8px 0 0 -18px}
 body.tv #detail .dtabtv .dsim .card{width:auto;flex:none}
 body.tv #detail .dtabtv .dsim .poster.wide{width:100%;height:auto;aspect-ratio:16/9}
 /* TV episode page: Next episode (same look as the show's episode list) and All episodes */
@@ -397,3 +397,5 @@ body.tv #detail .evlist{overflow:hidden}
 body.tv #detail .evlist > .ep.ehid{display:none}
 body.tv #detail .evlist > .ep.eanim{animation:rIn .18s cubic-bezier(.2,.7,.2,1)}
 body.tv #detail .evlist.go-u > .ep.eanim{animation-name:rInU}
+
+.srq.sug .srico{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20 20-4.5-4.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20 20-4.5-4.5'/%3E%3C/svg%3E")}

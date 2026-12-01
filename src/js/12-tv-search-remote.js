@@ -40,18 +40,17 @@ async function renderRecs(box, tok){
     } catch {}
   }));
   if (tok !== sTok) return;
-  const out = [h('h2', {class:'rhead'}, 'Recommended for you')];
+  const grid = h('div', {class:'rgrid'});                                   // one grid: on a TV it's one carousel, each "Because you watched" line kept just above its cards
   for (const sec of sections) {
     if (!sec || !sec.list.length) continue;
-    const grid = h('div', {class:'rgrid'});
+    grid.append(h('div', {class:'rsep'}, 'Because you watched ' + sec.name));
     for (const it of sec.list) {
       const {m, a, type} = it, btn = h('button', {class:'card', type:'button', onclick:() => openDetail(a, type, m)}, posterEl(m), h('div', {class:'t'}, m.name), h('div', {class:'s'}, m.releaseInfo || m.year || ''));
       attachHold(btn, {itemId:m.id, type, name:m.name, poster:m.poster, background:m.background, addonId:a.uid, _item:m});
       grid.append(btn);
     }
-    out.push(h('div', {class:'rsep'}, 'Because you watched ' + sec.name), grid);
   }
-  box.replaceChildren(...(out.length > 1 ? out : [h('div', {class:'empty', style:'padding-top:8vh'}, 'Type to search your addons.')]));
+  box.replaceChildren(...(grid.children.length ? [h('h2', {class:'rhead'}, 'Recommended for you'), grid] : [h('div', {class:'empty', style:'padding-top:8vh'}, 'Type to search your addons.')]));
 }
 let sTok = 0;
 function sRun(){
@@ -62,17 +61,33 @@ function sRun(){
     renderHome(sQuery.trim(), box);
   }, 450);
 }
-function sType(c){ sQuery += c; sPaint(); sRun(); }
-function sBack(){ sQuery = sQuery.slice(0, -1); sPaint(); sRun(); }
+/* under the box while typing: titles that start like what you typed (TMDB, in the app's language), and matching recent searches */
+let sugT = 0;
+function sSuggest(){
+  clearTimeout(sugT);
+  const q = sQuery.trim(), box = $('#srecent'); if (!box) return;
+  if (!q) { srPaint(); return; }
+  sugT = setTimeout(async () => {
+    const lq = q.toLowerCase(), key = !isKid() && lsGet('streamlet.tmdb', '');
+    let names = [];
+    if (key && q.length >= 2) { try { const r = await tmdbGet('/search/multi?include_adult=false&query=' + enc(q), key); names = (r.results || []).filter(x => (x.media_type === 'movie' || x.media_type === 'tv') && !x.adult).map(x => x.title || x.name).filter(Boolean); } catch {} }
+    if (sQuery.trim() !== q) return;
+    names = [...new Set([...recentGet().filter(x => x.toLowerCase().startsWith(lq)), ...names])].filter(x => x.toLowerCase() !== lq).slice(0, 6);
+    box.replaceChildren(...(names.length ? [h('div', {class:'srhead'}, h('span', null, 'Suggestions'))] : []),
+      ...names.map(n => h('button', {class:'srq sug', type:'button', onclick:() => { sQuery = n; sPaint(); sRun(); }}, h('i', {class:'srico', 'aria-hidden':'true'}), h('span', null, n))));
+  }, 220);
+}
+function sType(c){ sQuery += c; sPaint(); sRun(); sSuggest(); }
+function sBack(){ sQuery = sQuery.slice(0, -1); sPaint(); sRun(); sSuggest(); }
 function renderSearch(){
   const g = $('#kgrid');
   if (!g.children.length) {
     for (const k of KEYS) g.append(h('button', {class:'kkey', type:'button', onclick:() => sType(k)}, k));
     g.append(h('button', {class:'kkey wide', type:'button', onclick:() => sType(' ')}, 'space'),
              h('button', {class:'kkey wide', type:'button', onclick:sBack}, '⌫ delete'),
-             h('button', {class:'kkey wide', type:'button', onclick:() => { sQuery = ''; sPaint(); sRun(); }}, 'clear'));
+             h('button', {class:'kkey wide', type:'button', onclick:() => { sQuery = ''; sPaint(); sRun(); sSuggest(); }}, 'clear'));
   }
-  sPaint(); srPaint(); sRun();
+  sPaint(); if (sQuery.trim()) sSuggest(); else srPaint(); sRun();
 }
 function navAvatar(){
   const b = $('#tabMe'); if (!b || !profile) return;
@@ -421,6 +436,12 @@ function epStep(cur, dir, rep){
 }
 function revealEl(el, dir, rep, tv, edge){
   if (document.body.classList.contains('tv') && el.closest('.pecol-r') && scrollNested(el, edge)) return;
+  if (document.body.classList.contains('tv') && document.body.classList.contains('srchpg') && el.closest('#search')) {   // the search page never moves: the results are a carousel, the keyboard stays put
+    if (el.closest('.srecent')) scrollNested(el, edge);
+    else { const sr = el.closest('.sres'); if (sr && sr.scrollTop) sr.scrollTop = 0; }
+    if (scrollY) window.scrollTo(0, 0);
+    return;
+  }
   if (document.body.classList.contains('tv') && (document.body.classList.contains('pgfix') || document.body.classList.contains('srchpg')) && !el.closest('#detail,#episode,.sheet') && scrollNested(el, edge)) return;
   if (!tv) {
     if (document.body.classList.contains('tv')) {

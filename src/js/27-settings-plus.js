@@ -379,7 +379,7 @@ function aboutInfo(){
   $('#abCred').replaceChildren(
     h('p', null, h('b', null, 'TMDB. '), 'Titles, artwork, lists and release dates come from The Movie Database. This product uses the TMDB API but is not endorsed or certified by TMDB.'),
     h('p', null, h('b', null, 'Your addons. '), 'Catalogs, streams and subtitles come from the addons you installed: ', addons.map(a => `${an(a)}${a.manifest && a.manifest.version ? ' ' + a.manifest.version : ''}`).join(', ') || 'none yet', '.'),
-    h('p', null, h('b', null, 'Built with '), 'Media3 ExoPlayer and VLC (Android player), Capacitor, Firebase (sync). Skip times from IntroDB and AniSkip when available.'),
+    h('p', null, h('b', null, 'Built with '), 'Media3 ExoPlayer (Android player), Capacitor, Firebase (sync). Skip times from IntroDB and AniSkip when available.'),
     h('p', {class:'muted'}, 'Streamlet does not host or provide any content.'));
 }
 

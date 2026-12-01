@@ -448,7 +448,6 @@ public class PlayerActivity extends Activity {
                 if (http != 429 && http != 503 && network) forgetFinal(streamUrl);   // the real link may have expired: ask the addon again next time
                 if (pendingReload) return;                             // a retry is already on its way: one at a time
                 if ((autoRecover || wantLang != null) && recover(network, error.getErrorCodeName() + (http > 0 ? " HTTP " + http : ""))) return;
-                if (!network && !errOn) { handler.post(() -> switchToVlc()); return; }
                 showError(friendly(error), error.getErrorCodeName());
             }
         };
@@ -683,22 +682,6 @@ public class PlayerActivity extends Activity {
         player.play();
         handler.removeCallbacks(stallRun); handler.postDelayed(stallRun, 45000);
     }
-
-    /** Hand the stream to the backup player (libVLC), keeping the position and the bridge call. */
-    private void switchToVlc() {
-        if (reported) return;
-        snapshot();
-        reported = true;
-        AppLog.add("FALLBACK", "ExoPlayer could not play it, switching to the backup player");
-        Intent v = new Intent(this, VlcActivity.class);
-        v.putExtras(getIntent());
-        v.putExtra("url", streamUrl);                                    // after a source change: the one in use now
-        ExoPlayerPlugin.altUsed = altAt;
-        v.putExtra("startMs", Math.max(lastPos, startMsIn));              // the failed first try may never have played: keep where the viewer was
-        startActivity(v);
-        finish();
-    }
-
 
     /* ======================= Streamlet control layer ======================= */
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -1280,7 +1263,16 @@ public class PlayerActivity extends Activity {
 
     private static long[] seg(JSONArray a) { return a != null && a.length() == 2 && a.optLong(1) > a.optLong(0) ? new long[]{a.optLong(0), a.optLong(1)} : null; }
 
-    /** the floating Skip intro / Skip recap / Next episode button, only while the real segment plays */
+    /** credits rolling (the intro database's, or the last 25 s of an episode it doesn't know): the next-episode card, the credits still playing behind */
+    private void creditsCheck(long cp) {
+        if (nextOn || nextRefused || nextTitle.isEmpty() || nextLayer == null || errOn || menuOn || player == null || !player.isPlaying()) return;
+        long d = player.getDuration(); if (d == C.TIME_UNSET || d <= 0) return;
+        boolean credits = segOutro != null ? cp >= segOutro[0] && cp < segOutro[1] - 1500 : isEpisode && cp > 60000 && d - cp <= 25000;
+        if (!credits || (autoSkipOn && segOutro != null && !creditsDismissed)) return;   // credits about to be skipped: the card comes at the end
+        showNext(true);
+    }
+
+    /** the floating Skip intro / Skip recap button, only while the real segment plays */
     private void updateSegments(long cp) {
         if (segBtn == null || (segIntro == null && segRecap == null && segOutro == null)) return;
         int mode = 0; String label = null; long target = 0;
@@ -1300,11 +1292,6 @@ public class PlayerActivity extends Activity {
             player.seekTo(d > 0 && segOutro[1] >= d - 3000 ? d : segOutro[1]); flash("Credits skipped");
             segMode = 0; segTarget = 0; segBtn.setVisibility(View.GONE); return;
         }
-        if (mode == 0 && segOutro != null && !nextTitle.isEmpty() && cp >= segOutro[0] && !creditsDismissed) {
-            mode = 3; label = "Next episode  \u25B6";
-            if (creditsShownAt == 0) creditsShownAt = System.currentTimeMillis();
-            else if (System.currentTimeMillis() - creditsShownAt > 15000) { creditsDismissed = true; mode = 0; }      // not taken: stay out of the way
-        }
         if (mode == segMode && target == segTarget) return;
         segMode = mode; segTarget = target;
         if (mode == 0 || errOn || nextOn) { segBtn.setVisibility(View.GONE); segMode = 0; return; }
@@ -1315,7 +1302,6 @@ public class PlayerActivity extends Activity {
 
     private void doSegment() {
         if (segMode == 1 || segMode == 2) { if (player != null) player.seekTo(segTarget); flash(segMode == 1 ? "Intro skipped" : "Recap skipped"); segBtn.setVisibility(View.GONE); segMode = 0; }
-        else if (segMode == 3) { ExoPlayerPlugin.autoNext = true; finishWith(true); }
     }
 
     private void buildControls(String title) {
@@ -1485,11 +1471,11 @@ public class PlayerActivity extends Activity {
         nextLayer.setVisibility(View.GONE);
         root.addView(nextLayer, new FrameLayout.LayoutParams(-1, -1));
         segBtn = new TextView(this);
-        segBtn.setTextColor(0xFF12121C); segBtn.setTextSize(phone ? 15 : 17); segBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        segBtn.setGravity(Gravity.CENTER); segBtn.setPadding(dp(26), dp(13), dp(26), dp(13));
-        segBtn.setBackground(fillBg(0xF2FFFFFF, 0xFFFFFFFF, 14, false));
+        segBtn.setTextColor(Color.WHITE); segBtn.setTextSize(phone ? 14 : 15); segBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        segBtn.setGravity(Gravity.CENTER); segBtn.setPadding(dp(22), dp(7), dp(22), dp(7));
+        segBtn.setBackground(shape(false, 0x73000000, 0, 0, 12));                      // see-through over the picture
         segBtn.setFocusable(true); segBtn.setClickable(true);
-        segBtn.setOnFocusChangeListener((v, f) -> segBtn.setBackground(shape(false, f ? 0xFFFFFFFF : 0xE6FFFFFF, f ? 0xFF8B5CFF : 0, f ? dp(3) : 0, 14)));
+        segBtn.setOnFocusChangeListener((v, f) -> segBtn.setBackground(f ? accentShape(false, 0xF0, 12) : shape(false, 0x73000000, 0, 0, 12)));   // focused: the accent gradient, no border
         segBtn.setOnClickListener(v -> doSegment());
         segBtn.setVisibility(View.GONE);
         FrameLayout.LayoutParams sbp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
@@ -1547,6 +1533,7 @@ public class PlayerActivity extends Activity {
         posTx.setText(fmt(player.getCurrentPosition()));
         long cp = player.getCurrentPosition();
         if (overChip != null && !overDone && cp > startMsIn + 90000) { overDone = true; overChip.setVisibility(View.GONE); }
+        creditsCheck(cp);
         updateSegments(cp);
     }
 
@@ -2444,17 +2431,25 @@ public class PlayerActivity extends Activity {
 
     /** the video ended: offer the next episode (starts by itself in a few seconds) or just leave */
     private void onEnded() {
-        if (nextTitle.isEmpty() || nextLayer == null) { finishWith(true); return; }
+        if (nextTitle.isEmpty() || nextLayer == null || nextRefused) { finishWith(true); return; }   // "Not now" during the credits: back to the show
+        if (nextOn) { nextInCredits = false; return; }                     // the card from the credits keeps counting
+        showNext(false);
+    }
+    private boolean nextInCredits = false, nextRefused = false;
+    /** the next-episode card: starts by itself after a countdown. In the credits the video keeps playing behind it */
+    private void showNext(boolean inCredits) {
         if (nextOn) return;
-        nextOn = true;
-        nextSecs = 8;
-        controls.setVisibility(View.GONE);
-        controlsOn = false;
+        nextOn = true; nextInCredits = inCredits;
+        nextSecs = inCredits ? 10 : 8;
+        if (inCredits) { if (controlsOn) hideControls(); } else { controls.setVisibility(View.GONE); controlsOn = false; }
         handler.removeCallbacks(hideRun);
+        if (segBtn != null) { segBtn.setVisibility(View.GONE); segMode = 0; }
         nextLayer.removeAllViews();
         nextLayer.setVisibility(View.VISIBLE);
+        nextLayer.setClipChildren(false); nextLayer.setClipToPadding(false);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
+        card.setClipChildren(false); card.setClipToPadding(false);
         card.setPadding(dp(30), dp(24), dp(30), dp(24));
         GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xF2161622, 0xF20B0B12});
         cb.setCornerRadius(dp(26));
@@ -2465,8 +2460,10 @@ public class PlayerActivity extends Activity {
         nextCount.setPadding(0, dp(6), 0, dp(16));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setClipChildren(false); row.setClipToPadding(false);                  // the focused pill grows: never cut
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
         TextView go = chip("Play now", true, v -> { ExoPlayerPlugin.autoNext = true; finishWith(true); });
-        TextView no = chip("Not now", false, v -> finishWith(true));
+        TextView no = chip("Not now", false, v -> { if (nextInCredits) dismissNext(); else finishWith(true); });
         row.addView(go); row.addView(no);
         card.addView(h1); card.addView(h2); card.addView(nextCount); card.addView(row);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(460), -2, Gravity.BOTTOM | Gravity.END);
@@ -2474,6 +2471,12 @@ public class PlayerActivity extends Activity {
         nextLayer.addView(card, lp);
         go.requestFocus();
         if (autoNextOn) handler.postDelayed(nextTick, 1000);
+    }
+    /** "Not now" during the credits: the card goes, the credits play on, and at the end it's back to the show */
+    private void dismissNext() {
+        nextOn = false; nextInCredits = false; nextRefused = true; creditsDismissed = true;
+        handler.removeCallbacks(nextTick);
+        nextLayer.removeAllViews(); nextLayer.setVisibility(View.GONE);
     }
 
     private void hideSystemUi() {
@@ -2503,7 +2506,7 @@ public class PlayerActivity extends Activity {
             return super.onKeyDown(keyCode, event);
         }
         if (nextOn) {                                                // next-episode card: Back leaves, other keys move between its buttons
-            if (keyCode == KeyEvent.KEYCODE_BACK) { finishWith(true); return true; }
+            if (keyCode == KeyEvent.KEYCODE_BACK) { if (nextInCredits) dismissNext(); else finishWith(true); return true; }
             handler.removeCallbacks(nextTick); if (nextCount != null) nextCount.setText("Paused");
             return super.onKeyDown(keyCode, event);
         }

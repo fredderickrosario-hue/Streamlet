@@ -56,13 +56,6 @@
             android:exported="false"
             android:theme="@android:style/Theme.NoTitleBar" />
 
-        <activity
-            android:name=".VlcActivity"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|navigation|density"
-            android:enableOnBackInvokedCallback="false"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

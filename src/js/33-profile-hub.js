@@ -7,7 +7,7 @@ function meCard(){
     avatarEl(pr, 140), h('span', {class:'pbadge', 'aria-hidden':'true'}, PENCIL_SVG()));
   const others = profiles.filter(x => x.id !== pr.id);
   const swap = others.length ? h('div', {class:'meswap'}, h('div', {class:'meswh'}, 'Switch to'),
-    h('div', {class:'meswr'}, ...others.slice(0, 6).map(x => h('button', {class:'meswb', type:'button', onclick:() => selectProfile(x)}, avatarEl(x, 64), h('span', null, x.name))))) : null;
+    h('div', {class:'meswr'}, ...others.slice(0, 6).map(x => h('button', {class:'meswb', type:'button', onclick:async e => { const b = e.currentTarget; if (await kidGate(x)) pickProfileFx(x, b); }}, avatarEl(x, 64), h('span', null, x.name))))) : null;   // switching here shows the same loading as picking a profile at start
   return h('div', {class:'mehub mehub2'},
     h('div', {class:'mehero'},
       h('div', {class:'meid'}, pic,

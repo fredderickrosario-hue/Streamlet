@@ -13,7 +13,7 @@ function renderMe(){
         h('button', {class:'btn ghost', type:'button', onclick:() => editProfile(profile.id)}, 'Edit profile'),
         h('button', {class:'btn ghost', type:'button', onclick:() => { manageProfiles = true; showProfiles(); manageProfiles = true; renderProfiles(); }}, 'Manage profiles')),
       profiles.length > 1 ? h('div', null, h('div', {class:'lbl'}, 'Switch quickly'),
-        h('div', {class:'pchips'}, profiles.filter(x => x.id !== profile.id).map(x => h('button', {class:'chip', type:'button', onclick:() => selectProfile(x)}, avatarEl(x, 22), ' ' + x.name)))) : null,
+        h('div', {class:'pchips'}, profiles.filter(x => x.id !== profile.id).map(x => h('button', {class:'chip', type:'button', onclick:async e => { const b = e.currentTarget; if (await kidGate(x)) pickProfileFx(x, b); }}, avatarEl(x, 22), ' ' + x.name)))) : null,
       ));
 }
 const APP_BUILD = '2.0';
@@ -159,14 +159,15 @@ async function pickProfileFx(pr, tile){
     // calibrate: how many screen px does 1 CSS px / 1 px of translate cover here?
     f.style.cssText = 'left:0;top:0;width:100px;height:100px;transform:none';
     const a0 = f.getBoundingClientRect(), kw = a0.width / 100 || 1;
-    f.style.width = f.style.height = (r0.width / kw) + 'px';
+    const BIG = 140;                                                   // the picture in the middle, whatever size it was picked at (a big tile, a small switch button)
+    f.style.width = f.style.height = BIG + 'px';
     f.firstChild.style.width = f.firstChild.style.height = '100%';
     const b0 = f.getBoundingClientRect(); f.style.transform = 'translate(100px,100px)';
     const b1 = f.getBoundingClientRect(); f.style.transform = 'none';
     const kt = (b1.left - b0.left) / 100 || kw;
     const T = (x, y, sc) => `translate(${(x - b0.left) / kt}px,${(y - b0.top) / kt}px) scale(${sc})`;
     const vp = cover.getBoundingClientRect(), W = vp.width, H = vp.height;
-    const S1 = 1.4, start = T(r0.left, r0.top, 1), mid = T(W / 2 - r0.width * S1 / 2, H / 2 - r0.height * S1 / 2, S1);
+    const bw = BIG * kw, start = T(r0.left, r0.top, r0.width / bw), mid = T(W / 2 - bw / 2, H / 2 - bw / 2, 1);
     f.style.transform = start; av.style.visibility = 'hidden';
     P.style.transition = 'opacity .35s'; P.style.opacity = '0';
     cover.animate([{opacity:0}, {opacity:1}], {duration:380, fill:'forwards', easing:'ease'});
@@ -188,7 +189,7 @@ async function pickProfileFx(pr, tile){
       cover.animate([{opacity:1}, {opacity:0}], {duration:350, fill:'forwards'}); await animDone(f.animate([{opacity:1}, {opacity:0}], {duration:350, fill:'forwards'}));
     } else {
       hideEl = tgt.closest('.navav') || tgt; hideEl.style.visibility = 'hidden';
-      const end = T(tr.left, tr.top, tr.width / r0.width);
+      const end = T(tr.left, tr.top, tr.width / bw);
       cover.animate([{opacity:1}, {opacity:0}], {duration:700, fill:'forwards', easing:'ease'});
       await animDone(f.animate([{transform:mid}, {transform:end}], {duration:700, easing:'cubic-bezier(.45,0,.2,1)', fill:'forwards'}));
     }
