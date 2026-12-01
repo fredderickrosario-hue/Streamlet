@@ -269,6 +269,7 @@ public class PlayerActivity extends Activity {
             if (player == null) return;
             snapshot();
             ExoPlayerPlugin.progress(lastPos, lastDur);
+            probeTick();
             handler.postDelayed(this, 5000);
         }
     };
@@ -1753,8 +1754,14 @@ public class PlayerActivity extends Activity {
     /** sources tagged with a language that haven't been tried yet */
     private int langLeft(String want) {
         JSONArray c = langAlts.optJSONArray(want); int n = 0;
-        if (c != null) for (int i = 0; i < c.length(); i++) { JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", ""); if (!u.isEmpty() && !u.equals(streamUrl) && !langTried.contains(u)) n++; }
+        if (c != null) for (int i = 0; i < c.length(); i++) { JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", ""); if (!u.isEmpty() && !u.equals(streamUrl) && !langTried.contains(u) && !Boolean.FALSE.equals(verdict(u, want))) n++; }
         return n;
+    }
+    /** a source not tried yet whose file was read and really has the language */
+    private boolean langSure(String want) {
+        JSONArray c = langAlts.optJSONArray(want);
+        if (c != null) for (int i = 0; i < c.length(); i++) { JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", ""); if (!u.isEmpty() && !u.equals(streamUrl) && !langTried.contains(u) && Boolean.TRUE.equals(verdict(u, want))) return true; }
+        return false;
     }
     /** the viewer (or the profile) wants this language: this file's track if it has one, otherwise the next source tagged with it */
     private void wantAudio(String want, boolean auto) {
@@ -1774,11 +1781,14 @@ public class PlayerActivity extends Activity {
     private void langNext() {
         String want = wantLang; if (want == null || player == null) return;
         JSONArray c = langAlts.optJSONArray(want); String next = null; boolean ver = true;
-        if (c != null) for (int i = 0; i < c.length() && next == null; i++) {
-            JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", "");
-            if (u.isEmpty() || u.equals(streamUrl) || langTried.contains(u) || langTried.size() >= 4) continue;
-            next = u; ver = o.optInt("v", 1) == 1;
-        }
+        for (int pass = 0; pass < 2 && next == null && c != null; pass++)                // a source whose file was read and has it, then the ones not read yet
+            for (int i = 0; i < c.length() && next == null; i++) {
+                JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", "");
+                if (u.isEmpty() || u.equals(streamUrl) || langTried.contains(u) || langTried.size() >= 4) continue;
+                Boolean v = verdict(u, want);
+                if (Boolean.FALSE.equals(v) || (pass == 0) != Boolean.TRUE.equals(v)) continue;
+                next = u; ver = o.optInt("v", 1) == 1 || Boolean.TRUE.equals(v);
+            }
         long pos = Math.max(0L, player.getCurrentPosition()), dur = player.getDuration();
         if (next == null) {
             wantLang = null; recovering = false;
@@ -1797,6 +1807,11 @@ public class PlayerActivity extends Activity {
     /** tracks known: is the language there? (start of the video: the profile's language; after a source change: the one looked for) */
     private void langCheck() {
         if (player == null || tracksOf(C.TRACK_TYPE_AUDIO).isEmpty()) return;
+        if (!streamUrl.equals(probeNoted)) {                                            // this file's real languages: remembered for next time
+            probeNoted = streamUrl; List<Format> fs = new ArrayList<>();
+            for (TrackRef t : tracksOf(C.TRACK_TYPE_AUDIO)) fs.add(t.g.getTrackFormat(t.idx));
+            try { probeSave(streamUrl, keysOf(streamUrl, fs)); } catch (Exception ignored) { }
+        }
         if (wantLang != null) {
             if (langTried.isEmpty() || !langTried.contains(streamUrl)) return;     // still the old file's tracks
             TrackRef t = langTrack(wantLang);
@@ -1819,6 +1834,104 @@ public class PlayerActivity extends Activity {
         if (langMaybe(tracksOf(C.TRACK_TYPE_AUDIO), audioWant)) return;            // the source has it in a track that isn't labelled: keep it
         if (audioAuto && langLeft(audioWant) > 0) { AppLog.add("AUDIO", "no " + audioWant + " track in this source: looking for one"); wantAudio(audioWant, true); }
     }
+    /* ---- other sources' real audio tracks, read in the background while you watch (only files Real-Debrid has ready: reading
+       one adds it to your Real-Debrid list, like playing it would). Remembered on this device, so a language is only offered from a
+       source that really has it, and switching goes straight to one that does ---- */
+    private final java.util.concurrent.ExecutorService probePool = Executors.newSingleThreadExecutor();
+    private boolean probing = false; private int probeCount = 0;
+    private final Set<String> probeTried = new HashSet<>();
+    private String probeNoted = null;
+    private static final Pattern P_HASH = Pattern.compile("([0-9a-fA-F]{40})");
+    private static String probeKey(String url) {
+        Matcher m = P_HASH.matcher(url);
+        if (m.find()) { String t = url.replaceAll("/+$", ""); return m.group(1).toLowerCase(Locale.ROOT) + ":" + t.substring(t.lastIndexOf('/') + 1); }   // the torrent and its file: stable even if the link changes
+        return "u" + Integer.toHexString(url.hashCode());
+    }
+    private SharedPreferences probePrefs() { return getSharedPreferences("audioProbe", MODE_PRIVATE); }
+    /** the languages a source's file really has (en, fr, es-lat, es, es-es, und…), null if never read */
+    private Set<String> probed(String url) {
+        String v = probePrefs().getString(probeKey(url), null); if (v == null) return null;
+        int bar = v.indexOf('|'); long at = 0; try { at = Long.parseLong(v.substring(0, bar)); } catch (Exception ignored) { }
+        if (System.currentTimeMillis() - at > 60L * 86400000L) return null;           // two months: read it again
+        Set<String> out = new HashSet<>(); for (String x : v.substring(bar + 1).split(",")) if (!x.isEmpty()) out.add(x);
+        return out;
+    }
+    private void probeSave(String url, Set<String> langs) {
+        SharedPreferences sp = probePrefs();
+        SharedPreferences.Editor e = sp.edit();
+        if (sp.getAll().size() > 1500) e.clear();                                       // rarely: start over rather than grow forever
+        e.putString(probeKey(url), System.currentTimeMillis() + "|" + TextUtils.join(",", langs)).apply();
+    }
+    /** true: the file has the language; false: it was read and doesn't; null: unknown (not read, or tracks that say nothing) */
+    private Boolean verdict(String url, String want) {
+        Set<String> l = probed(url); if (l == null) return null;
+        boolean has = "es".equals(want) ? (l.contains("es-lat") || l.contains("es")) : l.contains(want);
+        if (has) return Boolean.TRUE;
+        return l.contains("und") ? null : Boolean.FALSE;
+    }
+    /** the languages of a list of audio formats; a lone track that says nothing takes the language its source is tagged with */
+    private Set<String> keysOf(String url, List<Format> fs) {
+        Set<String> out = new HashSet<>();
+        for (Format f : fs) { if (isDescribed(f.label)) continue; out.add(langKey(f)); }
+        if (fs.size() == 1 && out.contains("und")) {
+            JSONObject tags = langAlts.optJSONObject("tags"); JSONArray tg = tags == null ? null : tags.optJSONArray(url);
+            if (tg != null) {
+                Set<String> ls = new HashSet<>(); boolean multi = false;
+                for (int i = 0; i < tg.length(); i++) { String x = tg.optString(i, ""); if (x.equals("multi")) multi = true; else if (x.equals("en") || x.equals("fr") || x.startsWith("es")) ls.add(x); }
+                if (ls.size() == 1 && !multi) { out.remove("und"); out.add(ls.iterator().next()); }
+                else if (ls.isEmpty() && !multi && tg.length() == 0) { out.remove("und"); out.add("en"); }
+            }
+        }
+        return out;
+    }
+    /** every 5 s while playing: read the next source worth knowing about (a language this file lacks, a ready one), one at a time */
+    private void probeTick() {
+        if (probing || probeCount >= 9 || player == null || !player.isPlaying() || wantLang != null || startPos < 0 || player.getCurrentPosition() - startPos < 20000) return;
+        List<TrackRef> aud = tracksOf(C.TRACK_TYPE_AUDIO); if (aud.isEmpty()) return;
+        String url = null;
+        for (int round = 0; round < 3 && url == null; round++)                          // the best of each missing language first, then the next ones
+            for (String L : LANGS) {
+                if (url != null || langTrack(aud, L) != null) continue;
+                JSONArray c = langAlts.optJSONArray(L); if (c == null) continue;
+                int seen = 0;
+                for (int i = 0; i < c.length() && url == null; i++) {
+                    JSONObject o = c.optJSONObject(i); String u = o == null ? "" : o.optString("url", "");
+                    if (u.isEmpty() || o.optInt("c", 0) != 1 || u.equals(streamUrl)) continue;
+                    if (seen++ != round) continue;
+                    if (!probeTried.contains(u) && probed(u) == null) url = u;
+                }
+            }
+        if (url == null) return;
+        final String u = url; probing = true; probeCount++; probeTried.add(u);
+        try {
+            probePool.execute(() -> {
+                Set<String> res = null; long t0 = System.currentTimeMillis();
+                try {
+                    String f = resolveFinal(u);
+                    if (DEAD.equals(f)) res = new HashSet<>(Collections.singletonList("none"));       // packed in an archive: nothing to play
+                    else {
+                        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory().setUserAgent(UA).setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(15000).setReadTimeoutMs(20000);
+                        androidx.media3.exoplayer.MetadataRetriever r = new androidx.media3.exoplayer.MetadataRetriever.Builder(null, MediaItem.fromUri(f == null ? u : f))
+                                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, http), new DefaultExtractorsFactory())).build();
+                        try {
+                            androidx.media3.exoplayer.source.TrackGroupArray g = r.retrieveTrackGroups().get(30, java.util.concurrent.TimeUnit.SECONDS);
+                            List<Format> fs = new ArrayList<>();
+                            for (int i = 0; i < g.length; i++) { androidx.media3.common.TrackGroup tg = g.get(i); if (tg.type == C.TRACK_TYPE_AUDIO) for (int j = 0; j < tg.length; j++) fs.add(tg.getFormat(j)); }
+                            res = keysOf(u, fs);
+                        } finally { r.close(); }
+                    }
+                } catch (Throwable e) { AppLog.add("AUDIO", "couldn't read a source's tracks: " + e.getClass().getSimpleName()); }
+                final Set<String> out = res; final long ms = System.currentTimeMillis() - t0;
+                runOnUiThread(() -> {
+                    probing = false;
+                    if (out == null) return;
+                    probeSave(u, out);
+                    AppLog.add("AUDIO", "source tracks read in " + ms / 1000 + " s: " + (out.isEmpty() ? "no audio" : TextUtils.join(", ", out)));
+                });
+            });
+        } catch (Exception e) { probing = false; }
+    }
+
     /** the audio column of Other…: the three languages first (here, another source, or not found), then this file's other tracks */
     private static class ARow { String label; TrackRef t; String lang; boolean sel, none, maybe; }
     private List<ARow> audioRows() {
@@ -1829,7 +1942,7 @@ public class PlayerActivity extends Activity {
             ARow r = new ARow(); r.lang = k; r.t = langTrack(aud, k);
             if (r.t != null) { used.add(r.t); r.sel = r.t.sel; r.label = langName(k) + ("es".equals(keyOf(r.t, aud.size())) ? " · unverified" : ""); }
             else if (langMaybe(aud, k)) { r.maybe = true; r.label = langName(k) + " · unlabelled track"; }
-            else if (langLeft(k) > 0) r.label = langName(k) + " · from another source";
+            else if (langLeft(k) > 0) r.label = langName(k) + (langSure(k) ? " · from another source ✓" : " · from another source");
             else { r.label = langName(k) + " · not found"; r.none = true; }
             rows.add(r);
         }
@@ -2444,6 +2557,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        probePool.shutdownNow();
         thumbWant.clear(); thumbsBroken = true;
         if (fx != null) { try { fx.release(); } catch (Throwable ignored) { } fx = null; }
         if (!reported) {

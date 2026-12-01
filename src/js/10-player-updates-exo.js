@@ -294,7 +294,7 @@ function langTable(s, pool){
   for (const L of ['en', 'fr', 'es']) {
     out[L] = pool.filter(x => x.url !== s.url && !isBadStream(x)).map(x => [x, audioFit(x, L)]).filter(([, f]) => f < 9)
       .sort((a, b) => a[1] - b[1] || cached(a[0]) - cached(b[0]) || Math.abs(Math.min(resOf(a[0]) || 1080, cap) - r0) - Math.abs(Math.min(resOf(b[0]) || 1080, cap) - r0))
-      .slice(0, 6).map(([x, f]) => { out.tags[x.url] = srcAudio(x); return {url:x.url, v:L === 'es' && f > 0 ? 0 : 1}; });
+      .slice(0, 6).map(([x, f]) => { out.tags[x.url] = srcAudio(x); return {url:x.url, v:L === 'es' && f > 0 ? 0 : 1, c:cached(x) === 0 ? 1 : 0}; });   // c: ready on Real-Debrid (the player may read its tracks)
   }
   return out;
 }
