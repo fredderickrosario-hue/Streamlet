@@ -278,25 +278,54 @@ const LANG_HINTS = [
   ['ja', /\b(jap(anese)?|jpn)\b|🇯🇵/i], ['ko', /\b(kor(ean)?)\b|🇰🇷/i], ['ru', /\b(rus(sian)?)\b|🇷🇺/i], ['zh', /\b(chi(nese)?|mandarin)\b|🇨🇳/i],
   ['hi', /\b(hindi)\b|🇮🇳/i], ['multi', /\b(multi|dual)\b/i]
 ];
-/* the audio a source says it has: en, fr, es-lat (Latin American), es-es (Spain), es (Spanish, which one not said), multi.
-   Torrentio marks languages with flags: 🇲🇽 Latino, 🇪🇸 Spanish (often Spain's, not always said). "VOSTFR" is French subtitles, not audio */
-function srcAudio(s){
-  const raw = [s.name, s.title, s.description, s.behaviorHints && s.behaviorHints.filename].filter(Boolean).join(' '), t = raw.replace(/\b(vostfr|vost|subfrench|subforced|subs?)\b/gi, ' ');
-  const out = [], vost = /\bvost(fr)?\b|subfrench/i.test(raw);
-  if (/🇬🇧|🇺🇸|\b(english|eng)\b/i.test(t)) out.push('en');
-  if (vost ? /\b(truefrench|french|vff|vfq|vfi|vf2|multi)\b/i.test(t) : /🇫🇷|\b(french|truefrench|vff|vfq|vfi|vf2|vf|fra|fr)\b/i.test(t)) out.push('fr');   // VOSTFR (flagged 🇫🇷 too): French subtitles only
-  if (/🇲🇽|\b(latino|latam|lat|es[-_. ]?419)\b|dual[ ._-]?lat/i.test(t)) out.push('es-lat');
-  else if (/\b(castellano|castilian)\b/i.test(t)) out.push('es-es');
-  else if (/🇪🇸|\b(spanish|español|espanol|esp|spa)\b/i.test(t)) out.push('es');
-  if (/\b(multi|dual)\b/i.test(t)) out.push('multi');
+/* the audio a source says it has, read from its name. Rules from stremio-smart-filter (garybouvet, MIT), checked with ffprobe on
+   real files: Torrentio "Multi Audio / 🇬🇧 / 🇫🇷": the flags are audio; flags alone: the first is the audio, the others subtitles;
+   MediaFusion "🌐 English + French": audio; VOSTFR, "Sub Eng-French", "Multi Subs": subtitles; release codes (Eng, Fre, Spa) are audio.
+   Spanish is kept apart: es-lat (Latino: 🇲🇽, Latino, LAT, es-419), es-es (Castellano), es (Spanish, which one not said: 🇪🇸, SPA, ESP).
+   → {audio: languages it surely has, maybe: probably (the lone first flag, a MULTi with no detail), subs, multi} */
+const SA_FLAG = {GB:'en', US:'en', AU:'en', FR:'fr', BE:'fr', CA:'fr', MX:'es-lat', ES:'es', IT:'it', DE:'de', PT:'pt', BR:'pt', JP:'ja', KR:'ko', CN:'zh', TW:'zh', RU:'ru', UA:'uk', PL:'pl', NL:'nl', IN:'hi', TR:'tr', SA:'ar', SE:'sv', NO:'no', DK:'da', FI:'fi', CZ:'cs', HU:'hu', GR:'el', IL:'he', TH:'th', VN:'vi'};
+const SA_NAME = {english:'en', french:'fr', spanish:'es', latino:'es-lat', castellano:'es-es', italian:'it', german:'de', portuguese:'pt', japanese:'ja', korean:'ko', chinese:'zh', russian:'ru'};
+const SA_SUBS_FR = /\b(VOSTFR|VOST|SUBFRENCH|STFR|ST[ ._-]FR|SUB(?:S|TITLES?)?[ ._:-]+(?:[a-z]{2,}[ ._,/-]+){0,6}?(?:FR|FRE|FRENCH)|FRENCH[ ._-]?SUBS?)\b/gi;
+const saFlags = t => [...String(t).matchAll(/([\u{1F1E6}-\u{1F1FF}])([\u{1F1E6}-\u{1F1FF}])/gu)].map(m => SA_FLAG[String.fromCharCode(m[1].codePointAt(0) - 0x1F1E6 + 65, m[2].codePointAt(0) - 0x1F1E6 + 65)]).filter(Boolean);
+const saMem = new WeakMap();
+function srcLangs(s){
+  if (s && typeof s === 'object' && saMem.has(s)) return saMem.get(s);
+  const text = String((s && s.name) || '') + '\n' + String((s && (s.title || s.description)) || '') + (s && s.behaviorHints && s.behaviorHints.filename ? '\n' + s.behaviorHints.filename : '');
+  const flags = saFlags(text), subsHint = /\bsubs?\b|subtitles?|napisy|multi[ ._-]?subs|\bmsubs\b/i.test(text);
+  const audio = new Set(), subs = new Set(), maybe = new Set();
+  if (new RegExp(SA_SUBS_FR.source, 'i').test(text)) subs.add('fr');
+  const bare = text.replace(SA_SUBS_FR, ' ');                                       // "VOSTFR" contains "FR"
+  if (/\b(TRUEFRENCH|FRENCH|VFF|VFQ|VFI|VF2|VF|VOF|FRA|FRE|FR)\b/i.test(bare)) audio.add('fr');
+  if (/\b(ENG|ENGLISH|EN|VO)\b/i.test(bare)) audio.add('en');
+  const listed = /🌐\s*([^\n]+)/u.exec(text);                                        // MediaFusion
+  if (listed) for (const w of listed[1].split(/[+,/|]/)) { const l = SA_NAME[w.trim().toLowerCase()]; if (l) audio.add(l); }
+  const line = /^(?:multi|dual)[ ._-]?audio\b.*$/im.exec(text);                      // Torrentio "Multi Audio / 🇬🇧 / 🇫🇷"
+  if (line) for (const l of saFlags(line[0])) audio.add(l);
+  if (!subsHint) {                                                                  // release codes, not title words ("The Italian Job")
+    if (/\b(latino|latam|lat|es[-_. ]?419)\b|dual[ ._-]?lat/i.test(bare)) audio.add('es-lat');
+    else if (/\b(castellano|castilian)\b/i.test(bare)) audio.add('es-es');
+    else if (/\b(SPA|ESP|SPANISH|español|espanol)\b/i.test(bare)) audio.add('es');
+  }
+  const multi = /\bMULTI(?![ ._-]?SUBS?\b)(?:[ ._-]?AUDIO|[ ._-]?LANG)?\b|\bDUAL\b(?![ ._-]?subs?)/i.test(text);
+  if (!line && flags.length && !subsHint && !subs.has(flags[0]) && !audio.size) maybe.add(flags[0]);   // flags alone: the first one is the audio
+  for (const f of flags.slice(1)) if (!audio.has(f) && !line) subs.add(f);
+  const out = {audio, maybe, subs, multi, flags};
+  if (s && typeof s === 'object') saMem.set(s, out);
   return out;
 }
+/* what the player is told about a source: its audio languages (sure, then probable) and "multi" */
+const srcAudio = s => { const d = srcLangs(s); return [...new Set([...d.audio, ...d.maybe])].concat(d.multi ? ['multi'] : []); };
 /* how well a source fits a wanted audio language (lower is better, 9: it doesn't) */
 function audioFit(x, want){
-  const a = srcAudio(x);
-  if (want === 'en') return a.includes('en') ? 0 : !a.length ? 1 : a.length === 1 && a[0] === 'multi' ? 2 : a.includes('multi') ? 3 : 9;   // English releases usually carry no flag at all
-  if (want === 'fr') return a.includes('fr') ? 0 : a.includes('multi') ? 2 : 9;
-  if (want === 'es') return a.includes('es-lat') ? 0 : a.includes('es') ? 1 : a.includes('multi') && !a.includes('es-es') ? 3 : 9;   // a Latino one first, then one that doesn't say which; never Spain's
+  const d = srcLangs(x), has = l => d.audio.has(l) ? 0 : d.maybe.has(l) ? 1 : -1;
+  const multiMaybe = l => d.multi && (!d.flags.length || d.flags.includes(l) || l === 'en');   // MULTi with no detail: English is often left out of the flags
+  if (want === 'en') { const h = has('en'); if (h >= 0) return h; if (!d.audio.size && !d.maybe.size && !d.multi) return 1; return multiMaybe('en') ? 2 : 9; }   // English releases usually carry no flag at all
+  if (want === 'fr') { const h = has('fr'); return h >= 0 ? h : multiMaybe('fr') ? 2 : 9; }
+  if (want === 'es') {                                                              // a Latino one first, then one that doesn't say which; never Spain's
+    const l = has('es-lat'); if (l >= 0) return l;
+    const e = has('es'); if (e >= 0) return 2 + e;
+    return !d.audio.has('es-es') && multiMaybe('es') && !d.flags.includes('es-lat') ? 4 : 9;
+  }
   return 9;
 }
 /* the language picked in the player for a title (per profile): it plays in it from then on */

@@ -1,0 +1,30 @@
+// Source audio-language reading (srcLangs / audioFit in 08-repo-profiles-avatars.js): real Torrentio / MediaFusion names.
+// Cases from stremio-smart-filter (garybouvet, MIT), checked there with ffprobe; plus Bluey's own sources.  node tests/audio-langs.js
+const src = require('fs').readFileSync(require('path').join(__dirname, '../src/js/08-repo-profiles-avatars.js'), 'utf8');
+const a = src.indexOf('const SA_FLAG'), b = src.indexOf('/* the language picked in the player for a title');
+const api = new Function(src.slice(a, b) + '\nreturn {srcLangs, srcAudio, audioFit};')();
+const T = (title, name = '[RD+] Torrentio\n1080p') => ({name, title, url:'https://x/' + Math.random()});
+const fit = (s, l) => { const f = api.audioFit(s, l); return f === 0 ? 'sure' : f === 9 ? null : 'maybe'; };
+let bad = 0; const eq = (got, want, what) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log((ok ? '  ok   ' : '  FAIL ') + what + (ok ? '' : ` → ${JSON.stringify(got)} (wanted ${JSON.stringify(want)})`)); };
+const FR_EN = T('Les evades 1994 - 1080p FR EN x264 ac3 mHDgz..mkv\n👤 66 💾 3.53 GB ⚙️ Torrent9\n🇬🇧 / 🇫🇷');
+const SUBS = T('The.Shawshank.Redemption.1994.bluray.sdr.1080p.av1.5.1.opus.subs…\n🇬🇧 / 🇯🇵 / 🇫🇷 / 🇩🇪');
+const MULTI = T('The.Shawshank.Redemption.1994.1080p.Bluray.MULTi.DTS-HD.Master.H264\nMulti Audio / 🇬🇧 / 🇫🇷');
+const VOSTFR = T('Dune.Part.Two.2024.VOSTFR.1080p.WEB.H264\n🇫🇷');
+const MULTI_SUBS = T('[moon] Dune: Part Two 2024 1080p WEBRip x264 AC3 MultiSubs\nMulti Subs / 🇬🇧 / 🇫🇷');
+const EN = T('The.Shawshank.Redemption.1994.1080p.BluRay.x264-AMIABLE\n🇬🇧', '[RD download] Torrentio\n1080p');
+const MF_FR = {name:'MediaFusion | Midnight 🧲 RD ⚡️ 1080p', description:'📺 BluRay REMUX\n🌐 French\n🔗 Zilean', url:'https://m/x'};
+eq([FR_EN, SUBS, MULTI, VOSTFR, MULTI_SUBS, EN, MF_FR].map(s => fit(s, 'fr')), ['sure', null, 'sure', null, null, null, 'sure'], 'French audio: FR EN, subs flags, Multi Audio, VOSTFR, Multi Subs, English, MediaFusion');
+const BR = T('Backrooms 2026 BluRay 1080p DDP 5 1 x264-hallowed\n👤 96 💾 8.25 GB ⚙️ ThePirateBay\n🇬🇧 / 🇪🇸 / 🇫🇷');
+eq(['fr', 'es', 'en'].map(l => fit(BR, l)), [null, null, 'maybe'], 'flags alone: the first is the audio, the others subtitles');
+eq(fit(T('Film.2024.MULTi.1080p\nMulti Audio / 🇬🇧 / 🇪🇸'), 'fr'), null, 'Multi Audio flags without French');
+eq(fit(T('Film.2024.MULTi.1080p'), 'fr'), 'maybe', 'MULTi with no detail');
+eq(fit(T('Dune (2024 Eng 7.1-Fre 5.1-Spa 5.1)'), 'es'), 'maybe', 'release codes: Spa (Spanish, which one not said)');
+eq(fit(T('The Shawshank Redemption 1994 BRRip Sub Eng-Arabic-French-Swedish\n🇬🇧 / 🇫🇷'), 'fr'), null, 'a subtitle list is not audio');
+eq(fit(T('Movie 2020 1080p French Eng Subs'), 'fr'), 'sure', 'French audio with English subs');
+eq(fit(T('Bluey.S01E01.2018.720p-Dual-Lat\n👤 4 💾 236.93 MB ⚙️ Cinecalidad\nDual Audio / 🇲🇽'), 'es'), 'sure', 'Bluey: Dual-Lat, Cinecalidad');
+eq(fit(T('Bluey.S01.FR.EN.720p.DSNP.WEB.H264-TFA\nBluey.S01E01.FR.EN.720p.DSNP.WEB.H264-TFA.mkv\n👤 4 💾 122.57 MB ⚙️ 1337x\n🇬🇧 / 🇫🇷'), 'fr'), 'sure', 'Bluey: FR.EN release');
+eq(fit(T('Bluey S01E01 1080p DSNP WEB-DL DDP5 1 H 264 DUAL-BiOMA\n👤 94 💾 190.55 MB ⚙️ EZTV\nDual Audio / 🇬🇧 / 🇵🇹 / 🇪🇸 / 🇰🇷 / 🇨🇳 / 🇵🇱 / 🇭🇺 / 🇹🇷'), 'es'), 'maybe', 'Bluey: Disney multi with 🇪🇸 (unverified Spanish)');
+eq(fit(T('Bluey S01E01 1080p WEB h264-SALT\n👤 27 💾 455.12 MB ⚙️ EZTV'), 'en'), 'maybe', 'untagged release: probably English');
+eq(fit(T('Dune Parte Dos [Castellano] 1080p\n⚙️ MejorTorrent\n🇪🇸'), 'es'), null, 'Castellano is never used');
+eq(fit(T('Bluey.S01.SWEDiSH.720p.WEB.H.264-PiRATEKiDS\n🇸🇪'), 'en'), null, 'a Swedish release is not English');
+console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0);
