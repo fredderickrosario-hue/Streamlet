@@ -380,6 +380,7 @@ public class ExoPlayerPlugin extends Plugin {
         i.putExtra("wnKind", call.getString("wnKind", "movie"));
         i.putExtra("wnTitle", call.getString("wnTitle", ""));
         i.putExtra("wnPoster", call.getString("wnPoster", ""));
+        i.putExtra("bgArt", call.getString("bgArt", ""));
 
         call.setKeepAlive(true);
         pending = call;

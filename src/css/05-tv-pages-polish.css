@@ -8,7 +8,7 @@ body.tv nav:focus-within{width:250px;background:linear-gradient(to right,rgba(8,
 body.tv nav button{width:56px;flex:0 0 auto;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:16px}
 body.tv nav:focus-within button{width:216px;justify-content:flex-start;padding:0 0 0 15px}
 body.tv nav button > span:not(.navav){display:none}
-body.tv nav:focus-within button span:not(.navav){display:block;position:static;transform:none;background:none;border:0;box-shadow:none;padding:0;font-size:16px;font-weight:650;color:inherit;white-space:nowrap;pointer-events:none}
+body.tv nav:focus-within button > span:not(.navav){display:block;position:static;transform:none;background:none;border:0;box-shadow:none;padding:0;font-size:16px;font-weight:650;color:inherit;white-space:nowrap;pointer-events:none}
 body.tv nav button:focus-visible{background:rgba(255,255,255,.16);box-shadow:none;outline:none}
 
 .navav{display:inline-flex;border-radius:50%;line-height:0;flex:0 0 auto}

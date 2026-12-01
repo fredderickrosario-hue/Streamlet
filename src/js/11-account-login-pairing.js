@@ -453,8 +453,7 @@ function fillAccountUI(){
 function bootApp(){
   booted = true;
   const lastP = profiles.find(x => x.id === lsGet('streamlet.profile.last', null)) || profiles[0];
-  const upd = Date.now() - (lsGet('streamlet.upd', 0) || 0) < 20 * 60 * 1000;     // restarted while installing an update: skip the profile picker, land on Settings
-  if (upd) { lsSet('streamlet.upd', 0); selectProfile(lastP).then(() => { try { showTab('settings'); } catch {} }); return; }
+  if (lsGet('streamlet.upd', 0)) lsSet('streamlet.upd', 0);                    // back from installing an update: the usual start (profile, then Home), not the Settings page
   if (profiles.length > 1 && localStorage.getItem('streamlet.profile.ask') !== '0') showProfiles(); else selectProfile(lastP);
   setTimeout(() => { try { welcomeMaybe(); } catch (e) { console.warn(e); } }, 800);   // first launch: spaces, TMDB key, Real-Debrid (30-welcome.js)
 }

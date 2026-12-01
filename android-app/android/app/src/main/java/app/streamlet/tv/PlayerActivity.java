@@ -293,6 +293,7 @@ public class PlayerActivity extends Activity {
         styleSubtitles();
 
         Intent in = getIntent();
+        loadArt(in.getStringExtra("bgArt"));
         String url = in.getStringExtra("url");
         String title = in.getStringExtra("title");
         streamUrl = url == null ? "" : url; streamTitle = title == null ? "" : title;
@@ -381,6 +382,8 @@ public class PlayerActivity extends Activity {
         if (optTunnel && tsel != null) tsel.setParameters(tsel.buildUponParameters().setTunnelingEnabled(true));
 
         playerListener = new Player.Listener() {
+            @Override
+            public void onRenderedFirstFrame() { artGone(); }
             @Override
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) onEnded();
@@ -1167,6 +1170,39 @@ public class PlayerActivity extends Activity {
         });
     }
 
+    /* ---- the title's picture (a show's, never an episode still) behind the spinner while the video gets ready ---- */
+    private FrameLayout artView;
+    private void loadArt(final String url) {
+        if (url == null || !url.startsWith("http")) return;
+        artView = new FrameLayout(this);
+        final ImageView img = new ImageView(this);
+        img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        artView.addView(img, new FrameLayout.LayoutParams(-1, -1));
+        View scrim = new View(this);                                                      // darker, so the spinner and the title read on it
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x99000000, 0x66000000, 0xCC000000}));
+        artView.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        artView.setAlpha(0f);
+        root.addView(artView, 1, new FrameLayout.LayoutParams(-1, -1));        // over the (still black) video, under everything else
+        thumbPool.execute(() -> {
+            try {
+                HttpURLConnection cn = (HttpURLConnection) new URL(url).openConnection();
+                cn.setConnectTimeout(6000); cn.setReadTimeout(8000); cn.setRequestProperty("User-Agent", UA);
+                InputStream is = cn.getInputStream();
+                final Bitmap b = BitmapFactory.decodeStream(is);
+                is.close();
+                if (b != null) handler.post(() -> { if (artView != null && !firstFrame) { img.setImageBitmap(b); artView.animate().alpha(1f).setDuration(260).start(); } });
+            } catch (Exception ignored) { }
+        });
+    }
+    private boolean firstFrame = false;
+    /** the picture is on screen: the title art fades away for good */
+    private void artGone() {
+        firstFrame = true;
+        if (artView == null) return;
+        final FrameLayout v = artView; artView = null;
+        v.animate().alpha(0f).setDuration(380).withEndAction(() -> root.removeView(v)).start();
+    }
+
     /** side panel on the right: season chips and a list of episodes with their pictures */
     private void openEpisodes(View opener) {
         JSONArray eps;
@@ -1479,7 +1515,7 @@ public class PlayerActivity extends Activity {
         segBtn.setOnClickListener(v -> doSegment());
         segBtn.setVisibility(View.GONE);
         FrameLayout.LayoutParams sbp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
-        sbp.rightMargin = dp(48); sbp.bottomMargin = dp(phone ? 110 : 150);
+        sbp.rightMargin = dp(48); sbp.bottomMargin = dp(phone ? 28 : 40);                  // controls hidden: down at the bottom
         root.addView(segBtn, sbp);
 
         final android.view.GestureDetector gd = new android.view.GestureDetector(this, new android.view.GestureDetector.SimpleOnGestureListener() {
@@ -1569,13 +1605,23 @@ public class PlayerActivity extends Activity {
         if (menuOn) return;
         if (seek != null && player != null && player.isPlaying() && startPos >= 0 && player.getCurrentPosition() - startPos > (ownLink() ? 3000 : 20000)) thumbWarm();   // never while the video is starting: the player gets the connection to itself
         controlsOn = true;
+        segLift(true);
         controls.setVisibility(View.VISIBLE);
         controls.animate().alpha(1f).setDuration(180).start();
         if (focus != null) focus.requestFocus();
         scheduleHide();
     }
 
+    /** Skip intro sits at the bottom; with the controls up it slides above them */
+    private void segLift(boolean up) {
+        if (segBtn == null) return;
+        float to = up ? -dp(phone ? 82 : 110) : 0f;
+        if (segBtn.getTranslationY() == to) return;
+        segBtn.animate().translationY(to).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+    }
+
     private void hideControls() {
+        segLift(false);
         controlsOn = false;
         thumbHide.run();
         handler.removeCallbacks(hideRun);
@@ -1618,8 +1664,8 @@ public class PlayerActivity extends Activity {
                 n++;
                 Format f = g.getTrackFormat(i);
                 String label = f.label;
-                if (label == null || label.isEmpty()) {
-                    if (f.language != null && !"und".equals(f.language)) label = new Locale(f.language).getDisplayLanguage();
+                if (label == null || label.isEmpty() || label.equalsIgnoreCase(f.language == null ? "" : f.language)) {
+                    label = ownName(f);
                     if (label == null || label.isEmpty()) label = (type == C.TRACK_TYPE_AUDIO ? "Audio " : "Track ") + n;
                 }
                 if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) label += f.channelCount == 6 ? " \u00b7 5.1" : f.channelCount == 8 ? " \u00b7 7.1" : "";
@@ -1631,6 +1677,20 @@ public class PlayerActivity extends Activity {
         return out;
     }
 
+
+    /** a language in its own words: English, Français, Español (Latino / España when the track says), not the TV's language */
+    private static String ownName(Format f) {
+        if (f.language == null || f.language.isEmpty() || "und".equals(f.language)) return null;
+        String k = langKey(f);
+        if ("es-lat".equals(k)) return "Espa\u00f1ol (Latino)";
+        if ("es-es".equals(k)) return "Espa\u00f1ol (Espa\u00f1a)";
+        try {
+            Locale l = new Locale(norm2(f.language));
+            String n = l.getDisplayLanguage(l);
+            if (n == null || n.isEmpty() || n.equalsIgnoreCase(f.language)) return null;
+            return n.substring(0, 1).toUpperCase(l) + n.substring(1);
+        } catch (Exception e) { return null; }
+    }
 
     private void applyTrack(int type, List<TrackRef> refs, int idx) {
         final boolean text = type == C.TRACK_TYPE_TEXT;
@@ -1986,7 +2046,7 @@ public class PlayerActivity extends Activity {
             int a = nA > 0 ? Math.max(curA, 0) : -1;
             if (a >= 0 && isDescribed(aud.get(a).label)) for (int i = 0; i < nA; i++) if (!isDescribed(aud.get(i).label)) { a = i; break; }
             int t = curT >= 0 ? curT : 0;
-            if (curT < 0 && a >= 0) for (int j = 0; j < txt.size(); j++) if (txt.get(j).label.equalsIgnoreCase(shortLabel(aud.get(a).label))) { t = j; break; }
+            if (curT < 0 && a >= 0) t = subsFor(aud.get(a), txt, t);
             Combo c = new Combo(); c.a = a; c.t = t;
             c.label = a >= 0 ? shortLabel(aud.get(a).label) + " with subs" : txt.get(t).label + " subs";
             c.sel = curT >= 0 && (a < 0 || a == curA);
@@ -2006,6 +2066,38 @@ public class PlayerActivity extends Activity {
         }
         if (fi >= 0 && fi < presetBox.getChildCount()) presetBox.getChildAt(fi).requestFocus();
     }
+
+    /** the subtitles that go with an audio track: same language, full ones before forced / SDH, else what was there */
+    private static int subsFor(TrackRef a, List<TrackRef> txt, int dflt) {
+        Format af = a.g.getTrackFormat(a.idx);
+        String al = af.language == null ? "" : af.language.toLowerCase(Locale.ROOT), base = al.contains("-") ? al.substring(0, al.indexOf('-')) : al;
+        String name = shortLabel(a.label).toLowerCase(Locale.ROOT);
+        int best = -1, bestR = 9;
+        for (int j = 0; j < txt.size(); j++) {
+            TrackRef t = txt.get(j); Format tf = t.g.getTrackFormat(t.idx);
+            String tl = tf.language == null ? "" : tf.language.toLowerCase(Locale.ROOT), tb = tl.contains("-") ? tl.substring(0, tl.indexOf('-')) : tl;
+            boolean same = !base.isEmpty() && !"und".equals(base) && (tb.equals(base) || iso3(tb).equals(iso3(base)));
+            if (!same && !t.label.toLowerCase(Locale.ROOT).startsWith(name)) continue;
+            String lab = t.label.toLowerCase(Locale.ROOT);
+            boolean forced = (tf.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 || lab.contains("forced") || lab.contains("forc\u00e9");
+            int r = forced ? 2 : lab.contains("sdh") || lab.contains("cc") ? 1 : 0;
+            if (r < bestR) { bestR = r; best = j; }
+        }
+        return best >= 0 ? best : dflt;
+    }
+    private static final Map<String, String> ISO2 = new HashMap<>();
+    /** fr, fre, fra, fr-CA → fr (MKV files mostly use the 3-letter codes, some the old bibliographic ones) */
+    private static String norm2(String code) {
+        String c = code == null ? "" : code.toLowerCase(Locale.ROOT).replace('_', '-');
+        int d = c.indexOf('-'); if (d > 0) c = c.substring(0, d);
+        if (c.length() != 3) return c;
+        switch (c) { case "fre": return "fr"; case "ger": return "de"; case "chi": return "zh"; case "dut": return "nl"; case "cze": return "cs"; case "gre": return "el"; case "per": return "fa"; case "rum": return "ro"; case "slo": return "sk"; case "ice": return "is"; case "mac": return "mk"; case "may": return "ms"; case "alb": return "sq"; case "arm": return "hy"; case "baq": return "eu"; case "geo": return "ka"; case "wel": return "cy"; default: break; }
+        synchronized (ISO2) {
+            if (ISO2.isEmpty()) for (String two : Locale.getISOLanguages()) { try { ISO2.put(new Locale(two).getISO3Language(), two); } catch (Exception ignored) { } }
+            String two = ISO2.get(c); return two == null ? c : two;
+        }
+    }
+    private static String iso3(String l) { return norm2(l); }
 
     private void applyCombo(Combo c) {
         List<TrackRef> aud = tracksOf(C.TRACK_TYPE_AUDIO), txt = tracksOf(C.TRACK_TYPE_TEXT);
