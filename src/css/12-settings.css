@@ -305,3 +305,7 @@ body:not(.tv) #profiles.pwshow .psbg{top:0;height:76%}
 /* filled icons (current menu item, Watchlist / Like / Watched when on): the accent gradient made vivid, with a soft accent glow */
 body nav button.on>svg,body :is(.pib,.ibtn).on svg{filter:saturate(1.8) drop-shadow(0 0 5px color-mix(in srgb,var(--acc) 70%,transparent))}
 .ep .eseen svg{filter:saturate(1.8)}
+
+/* Profile page > About: an update is waiting */
+:is(#settings,#profEd) .setitem.hasupd small{color:var(--acc);font-weight:650}
+.updpill{flex:0 0 auto;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.3px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2,var(--acc)));box-shadow:0 0 12px color-mix(in srgb,var(--acc) 45%,transparent)}

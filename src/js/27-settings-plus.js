@@ -107,10 +107,17 @@ function setSummary(c){                                                   // wha
     notif:ntOn.length ? ntOn.join(', ').replace(/^./, x => x.toUpperCase()) : 'Off',
     tmdb:`${lsGet('streamlet.tmdb', '') ? 'TMDB key set' : 'No TMDB key'} · ${(() => { try { const c = tioCfg(); return tioAddon() ? (c.realdebrid ? 'Torrentio with Real-Debrid' : 'Torrentio without Real-Debrid') : 'No Torrentio'; } catch { return ''; } })()} · ${addons.length} addon${addons.length === 1 ? '' : 's'}`,
     storage:'Space used, caches, backup and import',
-    about:($('#verLine') && $('#verLine').textContent) || 'Version, credits and diagnostics'}[c] || '';
+    about:updInfo && updInfo.newer ? `Update available: ${vName(updInfo.latest)} · you have ${vName(updInfo.cur)}` : ($('#verLine') && $('#verLine').textContent) || 'Version, credits and diagnostics'}[c] || '';
 }
 const setIcon = c => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'seticon'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SET_ICONS[c] || ''; return s; };
-const setItem = (c, title, sub, onclick) => h('button', {class:'setitem', type:'button', 'data-cat':c, onclick}, setIcon(c), h('span', {class:'setx'}, h('b', null, title), h('small', null, sub)), h('i', {class:'setchev', 'aria-hidden':'true'}, '›'));
+const setItem = (c, title, sub, onclick) => { const upd = c === 'about' && updInfo && updInfo.newer;   // About says when an update is waiting
+  return h('button', {class:'setitem' + (upd ? ' hasupd' : ''), type:'button', 'data-cat':c, onclick}, setIcon(c), h('span', {class:'setx'}, h('b', null, title), h('small', null, sub)), upd ? h('span', {class:'updpill'}, 'Update') : null, h('i', {class:'setchev', 'aria-hidden':'true'}, '›')); };
+/* the update check finishes after the list is drawn: About is redrawn in place */
+function aboutHint(){
+  const it = document.querySelector('#setHome .setitem[data-cat="about"]'); if (!it) return;
+  const nu = setItem('about', setName('about'), setSummary('about'), it.onclick); const f = document.activeElement === it;
+  it.replaceWith(nu); if (f) nu.focus({preventScroll:true});
+}
 function showSetHome(){
   const from = setCatNow; setCatNow = null;
   for (const el of document.querySelectorAll('#settings .setcat')) el.hidden = true;
@@ -156,11 +163,12 @@ function openSetCat(c, row){
   if (show.includes('storage')) storageInfo();
   for (const g of document.querySelectorAll('#settings .setcat:not([hidden]) .sgrp')) { const rows = g.querySelectorAll('.row2'); if (rows.length) g.hidden = [...rows].every(r => r.hidden); }   // a group whose rows don't apply here (Who's watching with one profile)
   if (c === 'about') aboutInfo();
+  const updFocus = c === 'about' && updInfo && updInfo.newer && !$('#apkInstall').hidden ? $('#apkInstall') : null;   // an update waiting: straight to its button
   if (c === 'account') { try { acctMoreFill(); } catch {} }
   if (c === 'tmdb') $('#adSum').textContent = `${addons.length} installed · install, remove and reorder the sources for your catalogs and streams`;
   requestAnimationFrame(() => {
     if (row) { row.scrollIntoView({block:'center'}); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1600); }
-    if (document.body.classList.contains('tv')) { const f = (row || document.querySelector(`#settings .setcat[data-cat="${show[0]}"]`)).querySelector('button:not([disabled]),input,select,textarea,summary'); if (f) f.focus({preventScroll:!!row}); }
+    if (document.body.classList.contains('tv')) { const f = updFocus || (row || document.querySelector(`#settings .setcat[data-cat="${show[0]}"]`)).querySelector('button:not([disabled]),input,select,textarea,summary'); if (f) f.focus({preventScroll:!!row}); }
   });
 }
 /* leave a section page for the Settings list: the arrow, and Back on TV */
