@@ -305,7 +305,8 @@ public class PlayerActivity extends Activity {
         String nt = in.getStringExtra("nextTitle"); nextTitle = nt == null ? "" : nt;
         autoRecover = in.getBooleanExtra("autoPick", false);
         try { alts = new JSONArray(in.getStringExtra("alts") == null ? "[]" : in.getStringExtra("alts")); } catch (Exception e) { alts = new JSONArray(); }
-        autoNextOn = in.getBooleanExtra("autoNext", true); autoSkipOn = in.getBooleanExtra("autoSkip", false); askStill = in.getBooleanExtra("askStill", false);
+        autoNextOn = in.getBooleanExtra("autoNext", true); autoSkipOn = in.getBooleanExtra("autoSkip", false); chainN = in.getIntExtra("chain", 0); stillOn = in.getBooleanExtra("stillOn", false);
+        askStill = in.getBooleanExtra("askStill", false) || (stillOn && chainN >= 2 && !nextTitle.isEmpty());   // the 3rd episode in a row with no one touching the remote
         isEpisode = in.getBooleanExtra("episode", false);
         try {                                                                  // intro / recap / credits times from the intro database
             String sg = in.getStringExtra("segs");
@@ -2520,11 +2521,30 @@ public class PlayerActivity extends Activity {
         reported = true;
         wnSync(ended);
         ExoPlayerPlugin.subDelay = subDelayMs;
-        boolean pick = ExoPlayerPlugin.pickEpisode >= 0, more = ExoPlayerPlugin.autoNext || pick;
+        boolean pick = ExoPlayerPlugin.pickEpisode >= 0;
         ExoPlayerPlugin.touched = touched;
+        boolean went = ExoPlayerPlugin.autoNext && !pick && startQueued();      // the next episode was prepared: it starts now, without the app
+        if (ExoPlayerPlugin.autoNext && !pick && !went) AppLog.add("PLAYER", "next episode wasn't prepared in time: the app gets it now");
         ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked; ExoPlayerPlugin.finished(ended && lastDur > 0 ? lastDur : lastPos, lastDur, ended);
-        if (more) { handOff(pick ? "" : nextTitle); return; }
+        if (went) { handOff(nextTitle); return; }
         finish();
+    }
+
+    /** starts the next episode the app handed over while this one played (same settings, its own sources and subtitles) */
+    private int chainN = 0; private boolean stillOn = false;
+    private boolean startQueued() {
+        com.getcapacitor.JSObject q = ExoPlayerPlugin.queued; ExoPlayerPlugin.queued = null;
+        if (q == null) return false;
+        try {
+            Intent i = ExoPlayerPlugin.intentFor(this, q);
+            int chain = ExoPlayerPlugin.byTimer && !touched ? chainN + 1 : 0;     // the same count the app keeps
+            i.putExtra("chain", chain);
+            ExoPlayerPlugin.curUrl = q.getString("url", null); ExoPlayerPlugin.late = null; ExoPlayerPlugin.attachWanted = true; ExoPlayerPlugin.queuedStarted = true;
+            startActivity(i);
+            overridePendingTransition(0, 0);
+            AppLog.add("PLAYER", "next episode started right away (prepared during this one)");
+            return true;
+        } catch (Exception e) { AppLog.add("PLAYER", "couldn't start the prepared episode: " + e.getClass().getSimpleName()); ExoPlayerPlugin.queuedStarted = false; ExoPlayerPlugin.attachWanted = false; return false; }
     }
 
     /* ---- another episode is on its way: this player stays up (paused, dimmed, spinning) until the new one covers it,

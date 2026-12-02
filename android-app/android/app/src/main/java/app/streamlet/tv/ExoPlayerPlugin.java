@@ -350,50 +350,88 @@ public class ExoPlayerPlugin extends Plugin {
             cancelAt = 0; JSObject o = new JSObject(); o.put("cancelled", true); call.resolve(o); return;
         }
         cancelAt = 0;
-        long start = call.getData().optLong("startMs", 0L);       // call.getLong() ignores numbers the JSON parser reads as Integer, so every resume started at 0
-        JSArray subs = call.getArray("subtitles", new JSArray());
-
-        Intent i = new Intent(getContext(), PlayerActivity.class);
-        i.putExtra("url", url);
-        i.putExtra("title", call.getString("title", ""));
-        i.putExtra("subtitle", call.getString("subtitle", ""));
-        i.putExtra("startMs", start);
-        i.putExtra("audioLang", call.getString("audioLang"));
-        i.putExtra("subLang", call.getString("subLang"));
-        i.putExtra("subs", subs.toString());
-        i.putExtra("accent", call.getString("accent", ""));
-        i.putExtra("accent2", call.getString("accent2", ""));
-        i.putExtra("hw", call.getBoolean("hw", true));
-        i.putExtra("fps", call.getBoolean("fps", true));
-        i.putExtra("tunnel", call.getBoolean("tunnel", false));
-        i.putExtra("pass", call.getBoolean("pass", true));
-        i.putExtra("nextTitle", call.getString("nextTitle", ""));
-        i.putExtra("autoNext", call.getBoolean("autoNext", true));
-        i.putExtra("autoSkip", call.getBoolean("autoSkip", false));
-        i.putExtra("episode", call.getBoolean("episode", false));
-        i.putExtra("eps", call.getString("eps", ""));
-        i.putExtra("skip", call.getInt("skip", 10));
-        i.putExtra("segs", call.getString("segs", ""));
-        i.putExtra("curSeason", call.getInt("curSeason", 1));
-        i.putExtra("curEpisode", call.getInt("curEpisode", 0));
-        i.putExtra("subDelay", call.getData().optLong("subDelay", 0L));
-        i.putExtra("autoPick", call.getBoolean("autoPick", false));
-        i.putExtra("alts", call.getString("alts", "[]"));
-        i.putExtra("langAlts", call.getString("langAlts", ""));
-        i.putExtra("audioWant", call.getString("audioWant", ""));
-        i.putExtra("audioAuto", call.getBoolean("audioAuto", false));
-        i.putExtra("expectMs", call.getData().optLong("expectMs", 0L));   // the episode's length, to spot a wrong file
-        i.putExtra("wnProfile", call.getString("wnProfile", ""));
-        i.putExtra("wnItem", call.getString("wnItem", ""));
-        i.putExtra("wnKind", call.getString("wnKind", "movie"));
-        i.putExtra("wnTitle", call.getString("wnTitle", ""));
-        i.putExtra("wnPoster", call.getString("wnPoster", ""));
-        i.putExtra("bgArt", call.getString("bgArt", ""));
-        i.putExtra("askStill", call.getBoolean("askStill", false));
+        Intent i = intentFor(getContext(), call.getData());
+        curUrl = url; queued = null; late = null; attachWanted = false; queuedStarted = false;
 
         call.setKeepAlive(true);
         pending = call;
         getActivity().startActivity(i);
+    }
+
+    /** the player screen for one video, from what the app sends (also kept for the next episode, started by the player itself) */
+    static Intent intentFor(android.content.Context c, JSObject d) {
+        long start = d.optLong("startMs", 0L);       // getLong() ignores numbers the JSON parser reads as Integer, so every resume started at 0
+        org.json.JSONArray subs = d.optJSONArray("subtitles"); if (subs == null) subs = new org.json.JSONArray();
+
+        Intent i = new Intent(c, PlayerActivity.class);
+        i.putExtra("url", d.getString("url"));
+        i.putExtra("title", d.getString("title", ""));
+        i.putExtra("subtitle", d.getString("subtitle", ""));
+        i.putExtra("startMs", start);
+        i.putExtra("audioLang", d.getString("audioLang"));
+        i.putExtra("subLang", d.getString("subLang"));
+        i.putExtra("subs", subs.toString());
+        i.putExtra("accent", d.getString("accent", ""));
+        i.putExtra("accent2", d.getString("accent2", ""));
+        i.putExtra("hw", d.getBoolean("hw", true));
+        i.putExtra("fps", d.getBoolean("fps", true));
+        i.putExtra("tunnel", d.getBoolean("tunnel", false));
+        i.putExtra("pass", d.getBoolean("pass", true));
+        i.putExtra("nextTitle", d.getString("nextTitle", ""));
+        i.putExtra("autoNext", d.getBoolean("autoNext", true));
+        i.putExtra("autoSkip", d.getBoolean("autoSkip", false));
+        i.putExtra("episode", d.getBoolean("episode", false));
+        i.putExtra("eps", d.getString("eps", ""));
+        i.putExtra("skip", d.getInteger("skip", 10));
+        i.putExtra("segs", d.getString("segs", ""));
+        i.putExtra("curSeason", d.getInteger("curSeason", 1));
+        i.putExtra("curEpisode", d.getInteger("curEpisode", 0));
+        i.putExtra("subDelay", d.optLong("subDelay", 0L));
+        i.putExtra("autoPick", d.getBoolean("autoPick", false));
+        i.putExtra("alts", d.getString("alts", "[]"));
+        i.putExtra("langAlts", d.getString("langAlts", ""));
+        i.putExtra("audioWant", d.getString("audioWant", ""));
+        i.putExtra("audioAuto", d.getBoolean("audioAuto", false));
+        i.putExtra("expectMs", d.optLong("expectMs", 0L));   // the episode's length, to spot a wrong file
+        i.putExtra("wnProfile", d.getString("wnProfile", ""));
+        i.putExtra("wnItem", d.getString("wnItem", ""));
+        i.putExtra("wnKind", d.getString("wnKind", "movie"));
+        i.putExtra("wnTitle", d.getString("wnTitle", ""));
+        i.putExtra("wnPoster", d.getString("wnPoster", ""));
+        i.putExtra("bgArt", d.getString("bgArt", ""));
+        i.putExtra("askStill", d.getBoolean("askStill", false));
+        i.putExtra("chain", d.getInteger("chain", 0));
+        i.putExtra("stillOn", d.getBoolean("stillOn", false));
+        return i;
+    }
+
+    /* ---- the next episode, prepared by the app while this one plays: when this one ends the player starts it at once by itself
+       (the app, behind the player, can be slow to run then). The app catches up with attach() ---- */
+    static String curUrl = null;             // the video the player was given
+    static JSObject queued = null;           // the next one, ready to start
+    static boolean queuedStarted = false, attachWanted = false;
+    static JSObject late = null;             // how the next one ended, if it ended before the app caught up
+    @PluginMethod
+    public void queueNext(PluginCall call) {
+        JSObject d = call.getData(); String f = d.getString("forUrl", ""), u = d.getString("url");
+        if (u != null && !u.isEmpty() && curUrl != null && curUrl.equals(f)) {
+            boolean again = queued != null; queued = d;
+            AppLog.add("PLAYER", again ? "next episode ready again (with subtitles and intro times)" : "next episode ready: it starts the moment this one ends");
+        }
+        call.resolve();
+    }
+    @PluginMethod
+    public void attach(PluginCall call) {
+        if (late != null) { JSObject o = late; late = null; attachWanted = false; call.resolve(o); return; }
+        if (pending != null) pending.reject("replaced");
+        attachWanted = false;
+        call.setKeepAlive(true);
+        pending = call;
+    }
+    private static void deliver(JSObject o) {
+        if (pending == null) { if (attachWanted) late = o; return; }
+        pending.resolve(o);
+        pending = null;
     }
 
     static void progress(long position, long duration) {
@@ -405,7 +443,6 @@ public class ExoPlayerPlugin extends Plugin {
     }
 
     static void failed(long position, long duration, boolean next, String code) {
-        if (pending == null) return;
         JSObject o = new JSObject();
         o.put("position", position);
         o.put("duration", duration);
@@ -417,12 +454,10 @@ public class ExoPlayerPlugin extends Plugin {
         o.put("alt", altUsed); altUsed = -1;
         if (usedUrl != null) o.put("url", usedUrl); if (langPicked != null) o.put("lang", langPicked); usedUrl = null; langPicked = null;
         o.put("error", code);
-        pending.resolve(o);
-        pending = null;
+        deliver(o);
     }
 
     static void finished(long position, long duration, boolean ended) {
-        if (pending == null) return;
         JSObject o = new JSObject();
         o.put("position", position);
         o.put("duration", duration);
@@ -434,7 +469,7 @@ public class ExoPlayerPlugin extends Plugin {
         if (pickEpisode >= 0) { JSObject pk = new JSObject(); pk.put("season", pickSeason); pk.put("episode", pickEpisode); o.put("pick", pk); }
         pickSeason = -1; pickEpisode = -1;
         subDelay = Long.MIN_VALUE; autoNext = false; byTimer = false; touched = false;
-        pending.resolve(o);
-        pending = null;
+        if (queuedStarted) { o.put("queued", true); queuedStarted = false; }
+        deliver(o);
     }
 }

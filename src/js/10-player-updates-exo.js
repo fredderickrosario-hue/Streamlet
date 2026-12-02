@@ -298,7 +298,9 @@ function langTable(s, pool){
   }
   return out;
 }
-async function playNative(s, title, ctx){
+/* everything the player needs for one video: subtitles, audio languages (and other sources that have them), backups, intro times.
+   Also built ahead of time for the next episode: the player then starts it by itself, the app isn't needed in between */
+async function playBuild(s, title, ctx){
   const N = nativePlayer();
   let subs = [];
   const pr = ctx && ctx._prep;                                                     // the next episode, made ready while the last one ended
@@ -319,6 +321,24 @@ async function playNative(s, title, ctx){
   }
   const saved = ctx && histGet().find(x => x.k === `${ctx.type}|${ctx.id}`);
   const startMs = ctx && ctx.fresh || uiGet().resume === false ? 0 : saved && !saved.upnext && saved.pos > 20 ? Math.round(saved.pos * 1000) : 0;   // Settings > Playback > Resume
+  const epLine = ctx && ctx.ep ? `S${ctx.ep.season ?? 1}:E${ctx.ep.episode ?? ''}` + (ctx.ep.title ? ' · ' + ctx.ep.title : '') : '';
+  const itemId = ctx && ctx.info && ctx.info.item.id, nextTitle = ctx && ctx.next ? `S${ctx.next.season ?? 1}:E${ctx.next.episode ?? ''}` + (ctx.next.title ? ' · ' + ctx.next.title : '') : '';
+  const alts = autoPickOn() ? ((ctx && ctx._list) || []).filter(x => x && x !== s && x.url && !isBadStream(x) && !/\.m3u8/i.test(x.url)).slice(0, 4) : [];   // automatic pick: the player moves to these by itself if this one keeps failing
+  const expectMs = ctx && ctx.ep && !qc ? (parseInt(ctx.ep.runtime, 10) || 0) * 60000 : 0;
+  /* audio language: for English, French and Spanish (Latino) the player can move to a source that has it, at the same spot */
+  const pool = ((ctx && ctx._list) || []).filter(x => x && x.url && !/\.m3u8/i.test(x.url));
+  const addMore = list => { let n = 0; for (const x of list) if (!pool.some(y => y.url === x.url)) { pool.push(x); n++; } return n; };
+  if (moreDone) addMore(await moreP);
+  const langAlts = qc || (ctx && ctx.offline) ? {tags:{[s.url]:srcAudio(s)}} : langTable(s, pool);
+  const want = titleLang(itemId) || (effAudio() === 'any' ? null : code2(effAudio())), audioWant = !qc && ['en', 'fr', 'es'].includes(want) ? want : '';   // the episode's length: the player moves on from a file far longer or shorter (another / a double episode)
+  const bgArt = (ctx && ctx.info && ctx.info.item && ctx.info.item.background) || (ctx && ctx.meta && ctx.meta.background) || '';   // the show's picture (never an episode still) behind the player while it loads
+  const opts = {bgArt, fromNext:!!(ctx && ctx.fromNext), chain:(ctx && ctx.chain) || 0, stillOn:!!(ctx && ctx.next && uiPlay('still', true)), langAlts:JSON.stringify(langAlts), audioWant, audioAuto:autoPickOn() && !qc, expectMs, nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), accent2:(getComputedStyle(document.documentElement).getPropertyValue('--acc2') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null};
+  return {s, title, ctx, opts, pool, alts, itemId, addMore, moreP, moreDone, startMs};
+}
+/* plays one video in the player and deals with how it ended. built: the player was already started by itself (the next episode, prepared) */
+async function playNative(s, title, ctx, built){
+  const N = nativePlayer();
+  const b = built || await playBuild(s, title, ctx), {pool, alts, itemId, addMore, moreP} = b;
   const stream = {url:s.url, name:s.name, title:s.title};
   let prepAsked = false;
   const handle = await N.addListener('progress', e => {
@@ -326,19 +346,8 @@ async function playNative(s, title, ctx){
     if (!prepAsked && ctx && ctx.next && e.duration > 0 && (e.duration - e.position < 300000 || e.position / e.duration > .85)) { prepAsked = true; prepNext(ctx, s); }   // the last minutes: the next episode gets ready
   });
   try {
-    const epLine = ctx && ctx.ep ? `S${ctx.ep.season ?? 1}:E${ctx.ep.episode ?? ''}` + (ctx.ep.title ? ' · ' + ctx.ep.title : '') : '';
-    const itemId = ctx && ctx.info && ctx.info.item.id, nextTitle = ctx && ctx.next ? `S${ctx.next.season ?? 1}:E${ctx.next.episode ?? ''}` + (ctx.next.title ? ' · ' + ctx.next.title : '') : '';
-    const alts = autoPickOn() ? ((ctx && ctx._list) || []).filter(x => x && x !== s && x.url && !isBadStream(x) && !/\.m3u8/i.test(x.url)).slice(0, 4) : [];   // automatic pick: the player moves to these by itself if this one keeps failing
-    const expectMs = ctx && ctx.ep && !qc ? (parseInt(ctx.ep.runtime, 10) || 0) * 60000 : 0;
-    /* audio language: for English, French and Spanish (Latino) the player can move to a source that has it, at the same spot */
-    const pool = ((ctx && ctx._list) || []).filter(x => x && x.url && !/\.m3u8/i.test(x.url));
-    const addMore = list => { let n = 0; for (const x of list) if (!pool.some(y => y.url === x.url)) { pool.push(x); n++; } return n; };
-    if (moreDone) addMore(await moreP);
-    const langAlts = qc || (ctx && ctx.offline) ? {tags:{[s.url]:srcAudio(s)}} : langTable(s, pool);
-    const want = titleLang(itemId) || (effAudio() === 'any' ? null : code2(effAudio())), audioWant = !qc && ['en', 'fr', 'es'].includes(want) ? want : '';   // the episode's length: the player moves on from a file far longer or shorter (another / a double episode)
-    if (!moreDone && N.langMore) moreP.then(list => { if (addMore(list)) N.langMore({json:JSON.stringify(langTable(s, pool))}).catch(() => {}); });   // arrived after the start: handed to the player
-    const bgArt = (ctx && ctx.info && ctx.info.item && ctx.info.item.background) || (ctx && ctx.meta && ctx.meta.background) || '';   // the show's picture (never an episode still) behind the player while it loads
-    const r = await N.play({bgArt, fromNext:!!(ctx && ctx.fromNext), askStill:!!(ctx && ctx.next && (ctx.chain || 0) >= 2 && uiPlay('still', true)), langAlts:JSON.stringify(langAlts), audioWant, audioAuto:autoPickOn() && !qc, expectMs, nextTitle, autoPick:autoPickOn(), alts:JSON.stringify(alts.map(x => ({url:x.url}))), episode:!!(ctx && ctx.ep), subDelay:(mapGet('streamlet.subdelay')[itemId] || 0), url:s.url, title:title || '', autoNext:uiPlay('autonext', true), autoSkip:uiPlay('autoskip', false), hw:uiPlay('hw', true), fps:uiPlay('fps', true), tunnel:uiPlay('tunnel', false), pass:uiPlay('pass', true), skip:Number(lsGet('streamlet.ui', {}).skip) || 10, segs:segs ? JSON.stringify(segs) : '', eps:(ctx && ctx.eps && ctx.ep ? JSON.stringify(ctx.eps.map(x => ({s:x.season, e:x.episode, t:x.title || '', th:x.thumb || ''}))) : ''), curSeason:(ctx && ctx.ep ? ctx.ep.season ?? 1 : 1), curEpisode:(ctx && ctx.ep ? ctx.ep.episode ?? 0 : 0), subtitle:epLine, wnProfile:(profile ? profile.id : ''), wnItem:(itemId || ''), wnKind:(ctx && ctx.ep ? 'episode' : 'movie'), wnTitle:((ctx && ctx.info && ctx.info.item && ctx.info.item.name) || title || ''), wnPoster:((ctx && ctx.info && ctx.info.item && (ctx.info.item.poster || ctx.info.item.background)) || ''), accent:(getComputedStyle(document.documentElement).getPropertyValue('--acc') || '').trim(), accent2:(getComputedStyle(document.documentElement).getPropertyValue('--acc2') || '').trim(), startMs, subtitles:picked, audioLang:code2(effAudio()) || null, subLang:pref ? (code2(pref) || pref) : null});
+    if (!b.moreDone && N.langMore) moreP.then(list => { if (addMore(list)) N.langMore({json:JSON.stringify(langTable(s, pool))}).catch(() => {}); });   // arrived after the start: handed to the player
+    const r = built ? await N.attach() : await N.play(b.opts);
     const byUrl = r && r.url && r.url !== s.url ? pool.find(x => x.url === r.url) : null;                 // a language change moved to another source
     const used = byUrl || (r && r.alt >= 0 && alts[r.alt] ? alts[r.alt] : s);      // the player may have moved to a backup source by itself
     if (r && r.lang && itemId) titleLangSet(itemId, r.lang);                  // picked in the player: this title plays in it from now on
@@ -355,8 +364,11 @@ async function playNative(s, title, ctx){
       if (r && itemId && r.position > 20000) prefSet(itemId, used);
       if (r && itemId && typeof r.subDelay === 'number') { const m = mapGet('streamlet.subdelay'); if (r.subDelay) m[itemId] = r.subDelay; else delete m[itemId]; lsSet('streamlet.subdelay', m); }
       if (r && r.autoNext && ctx && ctx.next) {                              // episodes in a row with no one touching the remote: after the 3rd, the player asks first
-        const chain = r.byTimer && !r.touched ? (ctx.chain || 0) + 1 : 0;
-        queueMicrotask(() => autoPlayNext({...ctx, chain}, used));          // straight away (timers can be held back while the app is behind the player)
+        const chain = r.byTimer && !r.touched ? (ctx.chain || 0) + 1 : 0, q = nextQueue;
+        if (r.queued && q && q.forUrl === s.url) {                          // the player already started it: the app just follows it
+          nextQueue = null; nextPrep = null; q.b.ctx.chain = chain;
+          queueMicrotask(() => playNative(q.b.s, q.b.title, q.b.ctx, q.b));
+        } else queueMicrotask(() => autoPlayNext({...ctx, chain}, used));
       }
       else if (r && r.pick && ctx && ctx.eps) queueMicrotask(() => playEpisodeOf(ctx, r.pick.season, r.pick.episode, used));
     }
@@ -395,7 +407,8 @@ const epAfter = (ctx, nx) => { const eps = ctx.eps, i = eps ? eps.findIndex(x =>
 let nextPrep = null;
 async function prepNext(ctx, prev){
   const N = nativePlayer(), nx = ctx && ctx.next;
-  if (!nx || !ctx.info || ctx.offline || (nextPrep && nextPrep.id === nx.id && Date.now() - nextPrep.at < 3 * 3600e3)) return;
+  if (!nx || !ctx.info || ctx.offline) return;
+  if (nextPrep && nextPrep.id === nx.id && Date.now() - nextPrep.at < 3 * 3600e3) { if (nextPrep.ready) queueNext(ctx, prev, nextPrep, nextPrep); return; }   // already prepared (watched again): handed to this player too
   const p = nextPrep = {id:nx.id, show:ctx.info.item.id, at:Date.now()};
   p.done = (async () => {                                                      // in two steps: the sources (and the real file link), then subtitles, intro times, more languages
     const {all, alt} = await epFetch(ctx, nx);
@@ -406,12 +419,27 @@ async function prepNext(ctx, prev){
     }
     if (nextPrep !== p || !all.length) return;
     Object.assign(p, {all, alt});
+    if (effSub() === 'off') queueNext(ctx, prev, p, {subs:[], segs:null, more:[]});   // no subtitles wanted: the player can have it already
     const [next, rest] = epAfter(ctx, nx), nctx = epCtx(ctx, nx, alt, next, rest);
     const [subs, segs, more] = await Promise.all([withTimeout(collectSubs(nctx), 15000).catch(() => []), withTimeout(fetchSegments(nctx), 8000).catch(() => null), withTimeout(langMore(nctx), 20000).catch(() => [])]);
     Object.assign(p, {subs, segs, more, ready:true});
+    queueNext(ctx, prev, p, p);
   })().catch(() => {});
   await p.done;
   if (nextPrep === p && !p.all) nextPrep = null;
+}
+/* the next episode handed to the player, complete: when this one ends it starts it by itself, at once */
+let nextQueue = null;
+async function queueNext(ctx, prev, p, extra){
+  const N = nativePlayer(); if (!N || !N.queueNext || nextPrep !== p || !prev || !prev.url) return;
+  try {
+    const nx = ctx.next, {all, st} = epPick(p.all, ctx, prev); if (!st) return;
+    const [next, rest] = epAfter(ctx, nx);
+    const b = await playBuild(st, ctx.info.item.name, {...epCtx(ctx, nx, p.alt, next, rest), _list:all, _prep:{...p, ...extra}, chain:0, fromNext:true});
+    if (nextPrep !== p) return;
+    await N.queueNext({...b.opts, forUrl:prev.url});
+    nextQueue = {forUrl:prev.url, b};
+  } catch {}
 }
 async function playEpisode(ctx, nx, prev, rest, next){
   let pr = nextPrep && nextPrep.id === nx.id && nextPrep.show === ctx.info.item.id && Date.now() - nextPrep.at < 3 * 3600e3 ? nextPrep : null;
