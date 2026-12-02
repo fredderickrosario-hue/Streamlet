@@ -264,3 +264,6 @@ Got it. Home now starts from what you picked ||| C’est noté. L’accueil part
 Couldn't load titles right now. ||| Impossible de charger les titres pour l’instant. ||| No se pudieron cargar los títulos por ahora.
 Pick what you like ||| Choisir ce que vous aimez ||| Elegir lo que te gusta
 Add a TMDB key in Settings first ||| Ajoutez d’abord une clé TMDB dans les Paramètres ||| Primero agrega una clave de TMDB en Ajustes
+Play from the beginning ||| Lire depuis le début ||| Reproducir desde el principio
+Choose a source ||| Choisir une source ||| Elegir una fuente
+Watched up to here ||| Vu jusqu’ici ||| Visto hasta aquí

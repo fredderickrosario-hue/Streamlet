@@ -59,3 +59,42 @@ body.tv .dcoll{max-width:420px;margin-top:16px}
 /* the year and the role under each card (hidden on cards elsewhere) */
 .xgrid .card>.s{display:block !important;margin-top:6px;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.tv .xgrid .card>.s{margin-top:8px;font-size:13px}
+/* ---------- home hero: one button, the title's logo, dots at the bottom middle, the trailer after 3 s on the button (TV) ---------- */
+.tvhero .tinfo{display:inline-flex;align-items:center;gap:10px}
+.tvhero .tinfo svg{width:22px;height:22px;flex:none}
+.tvhero .tlogo.fin{animation:tlogoIn .45s ease both}
+@keyframes tlogoIn{from{opacity:0}to{opacity:1}}
+.tvhero .tdots{position:absolute;left:50%;bottom:calc(var(--vh,1vh) * 16 + 14px);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:8px;transition:opacity .3s}
+.tvhero .tdots:empty{display:none}
+.tvhero .tdots i{position:relative;width:8px;height:8px;border-radius:4px;background:rgba(255,255,255,.32);overflow:hidden;cursor:pointer;transition:width .35s ease,background .35s}
+.tvhero .tdots i.on{width:34px;background:rgba(255,255,255,.22)}
+.tvhero .tdots i b{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:4px;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)))}
+.tvhero .tdots i.on b{animation:segfill 9s linear forwards}
+.tvhero.hold .tdots i.on b{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.tvhero .tdots i.on b{animation:none;width:100%}}
+body.tv.rowsfix .tvhero .tdots{opacity:0;pointer-events:none}
+body:not(.tv) .tvhero .tdots{bottom:calc(var(--vh,1vh) * 5 + 12px)}
+body:not(.tv) .tvhero .tin{bottom:calc(var(--vh,1vh) * 9 + 18px)}
+/* the trailer: covers the picture, a little enlarged so YouTube's own bits stay out of sight */
+.tvhero .tprev{position:absolute;left:50%;top:50%;width:100%;height:auto;aspect-ratio:16/9;min-height:100%;border:0;pointer-events:none;opacity:0;
+  transform:translate(-50%,-50%) scale(1.16);transition:opacity .9s ease;z-index:2}
+.tvhero .tprev.on{opacity:1}
+/* while it plays only the logo (a bit smaller) and the button stay; the rest folds away and the logo settles onto the button */
+.tvhero .tin>*{transition:opacity .45s ease,transform .6s ease,max-height .6s ease,margin .6s ease}
+.tvhero .tdesc,.tvhero .tmeta,.tvhero .tkick,.tvhero .ttag{max-height:8em}
+.tvhero.vid .tdesc,.tvhero.vid .tmeta,.tvhero.vid .tkick,.tvhero.vid .ttag{opacity:0;max-height:0;margin-top:0;margin-bottom:0;overflow:hidden}
+.tvhero.vid .tlogo,.tvhero.vid .ttitle{transform:scale(.86);transform-origin:left bottom}
+.tvhero.vid .tbtns{margin-top:18px}
+.tvhero.vid .tdots{opacity:0}
+/* TV: the hero fills the screen down to Continue watching, which peeks in at the bottom (its lower half below the edge) and
+   no longer overlaps the hero. Rows mode (a row focused) keeps its old layout: the same places, counted from the taller hero */
+body.tv .tvhero{height:calc(var(--vh,1vh) * 88);margin-bottom:calc(var(--vh,1vh) * -6)}
+body.tv .tvhero .tin{bottom:calc(var(--vh,1vh) * 16)}
+body.tv .tvhero .tdots{bottom:calc(var(--vh,1vh) * 9)}
+body.tv.rowsfix #rows .tvhero{margin-bottom:calc(var(--vh,1vh) * -38)}
+body.tv.rowsfix .tvhero .tin{bottom:calc(var(--vh,1vh) * 47)}
+body.tv.rowsfix .tvhero .tbg{bottom:calc(var(--vh,1vh) * 34)}
+/* the hero's button: a bit smaller, a bit less round */
+.tvhero .hb.tinfo{padding:10px 24px;font-size:16px;border-radius:12px !important;gap:8px}
+.tvhero .hb.tinfo svg{width:19px;height:19px}
+body:not(.tv) .tvhero .hb.tinfo{padding:9px 22px;font-size:15px;border-radius:10px !important}

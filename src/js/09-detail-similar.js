@@ -267,9 +267,40 @@ function pickSheet(title, opts, cur, pick){
   const f = W.querySelector('.ssrow.on') || W.querySelector('.ssrow'); if (f) f.focus({preventScroll:true});
 }
 const seasonPick = (seasons, cur, count, pick) => pickSheet('Seasons', seasons.map(sn => { const n = count(sn); return {k:sn, label:sn === 0 ? 'Specials' : 'Season ' + sn, sub:n + (n === 1 ? ' episode' : ' episodes')}; }), cur, pick);
+/* hold OK (long press) on an episode: what you'd do with that one episode */
+function epMenu(addon, type, meta, v, sorted){
+  const m = $('#menu'); if (!m.hidden) return;
+  const sn = v.season ?? 1, ep = v.episode, rec = epGet(meta.id, sn, ep), seen = !!(rec && rec.done), going = !!(rec && !rec.done && rec.pos > 20);
+  const now = Date.now(), aired = x => !x.released || new Date(x.released).getTime() <= now, out = !aired(v);
+  const real = (sorted || []).filter(x => (x.season ?? 1) >= 1 && aired(x)), at = real.indexOf(v);
+  const before = at > 0 ? real.slice(0, at).filter(x => !epDone(meta.id, x.season ?? 1, x.episode)) : [];
+  const season = real.filter(x => (x.season ?? 1) === sn), seasonDone = season.length > 0 && season.every(x => epDone(meta.id, x.season ?? 1, x.episode));
+  const base = () => episodeBase(addon, type, meta, v, sorted), name = meta.name;
+  const play = async fresh => { if (!(await autoPlay(type, v.id, name, {...base(), ...(fresh ? {fresh:true} : {})}))) openEpisode(addon, type, meta, v, sorted); };
+  const choose = (label, fn) => h('button', {class:'opt', type:'button', onclick:() => { popLayer('menu'); afterLayerClosed('menu', fn); }}, label);
+  const left = going && rec.dur ? Math.max(1, Math.round((rec.dur - rec.pos) / 60)) : 0;
+  m.replaceChildren(h('div', {class:'box'},
+    h('h3', null, `S${sn}:E${ep ?? ''}` + (v.title || v.name ? ' · ' + (v.title || v.name) : '')),
+    out ? null : choose(going ? `Continue (${left}m left)` : 'Play', () => play(false)),
+    out || !going ? null : choose('Play from the beginning', () => play(true)),
+    out ? null : choose('Choose a source', () => openEpisode(addon, type, meta, v, sorted)),
+    profile && !out ? choose(seen ? 'Mark as unwatched' : 'Mark as watched', () => { epMark(meta.id, [v], !seen); toast(seen ? 'Marked as unwatched' : 'Marked as watched'); refreshLists(); }) : null,
+    profile && !out && before.length ? choose('Watched up to here', () => {
+      epMark(meta.id, [...before, ...(seen ? [] : [v])], true);
+      toast(`${before.length + (seen ? 0 : 1)} episode${before.length + (seen ? 0 : 1) === 1 ? '' : 's'} marked as watched`); refreshLists();
+    }) : null,
+    profile && season.length > 1 ? choose(seasonDone ? `Mark season ${sn} as unwatched` : `Mark season ${sn} as watched`, () => {
+      epMark(meta.id, seasonDone ? season : season.filter(x => !epDone(meta.id, x.season ?? 1, x.episode)), !seasonDone);
+      toast(seasonDone ? `Season ${sn} marked as unwatched` : `Season ${sn} marked as watched`); refreshLists();
+    }) : null,
+    !out && typeof dlOn === 'function' && dlOn() ? choose('Download', () => dlEpisode(addon, type, meta, v, sorted)) : null,
+    choose('Cancel', () => {})));
+  m.hidden = false; pushLayer('menu');
+  m.onclick = ev => { if (ev.target === m) popLayer('menu'); };
+}
 function epCard(addon, type, meta, v, sorted, soon, th, hist, again){
   const rec = epGet(meta.id, v.season ?? 1, v.episode), seen = !!(rec && rec.done), pct = rec && !rec.done && rec.dur && rec.pos > 20 ? Math.min(100, Math.round(rec.pos / rec.dur * 100)) : 0;
-  return h('button', {class:'ep' + (soon ? ' soon' : '') + (seen ? ' seen' : ''), type:'button', 'data-sid':meta.id, 'data-s':String(v.season ?? 1), 'data-e':String(v.episode ?? 0), onclick:() => openEpisode(addon, type, meta, v, sorted, again)},
+  const card = h('button', {class:'ep' + (soon ? ' soon' : '') + (seen ? ' seen' : ''), type:'button', 'data-sid':meta.id, 'data-s':String(v.season ?? 1), 'data-e':String(v.episode ?? 0), onclick:() => openEpisode(addon, type, meta, v, sorted, again)},
     h('div', {class:'ethumb'}, th ? h('img', {src:th, loading:'lazy', alt:'', onerror:e => e.target.remove()}) : null,
       h('span', {class:'enum'}, String(v.episode ?? '')),
       (() => { const left = pct && rec.dur ? Math.max(1, Math.round((rec.dur - rec.pos) / 60)) + 'm left' : '', b = h('span', {class:'ebadge'}, left || fmtRun(v.runtime)); if (!b.textContent) b.hidden = true; b._left = !!left; return b; })(),
@@ -277,6 +308,8 @@ function epCard(addon, type, meta, v, sorted, soon, th, hist, again){
       pct ? h('div', {class:'epg'}, h('i', {style:`width:${pct}%`})) : null),
     h('div', {class:'einfo'}, h('div', {class:'etop'}, h('b', {class:'etitle'}, h('span', {class:'enx'}, v.episode != null ? v.episode + '. ' : ''), v.title || v.name || `Episode ${v.episode ?? ''}`), epDateEl(meta, type, v, soon)),
       (v.overview || v.description) ? h('p', {class:'eover'}, v.overview || v.description) : null));
+  attachLong(card, () => epMenu(addon, type, meta, v, sorted));            // hold: play, mark watched, up to here, the season, download
+  return card;
 }
 /* TV: the lower half of an entry page: rows of episodes / sources, cast and crew, similar titles */
 function tvRowsFor(addon, type, meta, title, els, opts = {}){

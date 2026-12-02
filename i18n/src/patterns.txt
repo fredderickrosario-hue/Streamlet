@@ -35,3 +35,9 @@
 ^(\d+) movies?$ ||| $1 film(s) ||| $1 película(s)
 ^(\d+) of (\d+) watched$ ||| $1 sur $2 vus ||| $1 de $2 vistas
 ^Done · (\d+)$ ||| Terminé · $1 ||| Listo · $1
+^Continue \((\d+)m left\)$ ||| Reprendre ($1 min restantes) ||| Continuar (quedan $1 min)
+^Mark season (\d+) as watched$ ||| Marquer la saison $1 comme vue ||| Marcar la temporada $1 como vista
+^Mark season (\d+) as unwatched$ ||| Marquer la saison $1 comme non vue ||| Marcar la temporada $1 como no vista
+^Season (\d+) marked as watched$ ||| Saison $1 marquée comme vue ||| Temporada $1 marcada como vista
+^Season (\d+) marked as unwatched$ ||| Saison $1 marquée comme non vue ||| Temporada $1 marcada como no vista
+^(\d+) episodes? marked as watched$ ||| $1 épisode(s) marqué(s) comme vu(s) ||| $1 episodio(s) marcado(s) como visto(s)

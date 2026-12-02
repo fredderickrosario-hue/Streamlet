@@ -51,6 +51,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Toast;
 
@@ -1373,7 +1374,7 @@ public class PlayerActivity extends Activity {
         int pad = dp(36);
 
         // top: back arrow, title and (for episodes) the episode line
-        LinearLayout top = new LinearLayout(this);
+        LinearLayout top = new LinearLayout(this); rowTop = top;
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(40), dp(28), pad, dp(70));
@@ -1413,7 +1414,7 @@ public class PlayerActivity extends Activity {
         bottom.setPadding(dp(56), dp(110), dp(56), dp(26));
         bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xF2000000, 0xB0000000, 0x00000000}));
 
-        LinearLayout row = new LinearLayout(this);
+        LinearLayout row = new LinearLayout(this); rowSeek = row;
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout play = makePlay(phone ? 64 : 26, phone);
@@ -1447,7 +1448,7 @@ public class PlayerActivity extends Activity {
         buildThumbStrip(bottom);
         bottom.addView(row, new LinearLayout.LayoutParams(-1, -2));
 
-        LinearLayout ctl = new LinearLayout(this);
+        LinearLayout ctl = new LinearLayout(this); rowCtl = ctl;
         ctl.setOrientation(LinearLayout.HORIZONTAL);
         ctl.setGravity(Gravity.CENTER);
         ctl.setPadding(0, dp(12), 0, 0);
@@ -2629,24 +2630,25 @@ public class PlayerActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClipChildren(false); card.setClipToPadding(false);
-        card.setPadding(dp(30), dp(24), dp(30), dp(24));
-        GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xF2161622, 0xF20B0B12});
-        cb.setCornerRadius(dp(26));
+        card.setPadding(dp(18), dp(14), dp(18), dp(12));                          // small, a little see-through, out of the way in the corner
+        GradientDrawable cb = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xCC161622, 0xCC0B0B12});
+        cb.setCornerRadius(dp(18)); cb.setStroke(dp(1), 0x26FFFFFF);
         card.setBackground(cb);
-        TextView h1 = text("Next episode", 14, true); h1.setAlpha(.6f);
-        TextView h2 = text(nextTitle, 22, true); h2.setEllipsize(TextUtils.TruncateAt.END);
-        nextCount = text(autoNextOn ? "Starting in " + nextSecs + " s" : "Up next", 14, false); nextCount.setAlpha(.7f);
-        nextCount.setPadding(0, dp(6), 0, dp(16));
+        TextView h1 = text("NEXT EPISODE", 11, true); h1.setAlpha(.6f); h1.setLetterSpacing(.12f);
+        TextView h2 = text(nextTitle, 16, true); h2.setMaxLines(2); h2.setEllipsize(TextUtils.TruncateAt.END); h2.setPadding(0, dp(3), 0, 0);
+        nextCount = text(autoNextOn ? "Starting in " + nextSecs + " s" : "Up next", 12, false); nextCount.setAlpha(.7f);
+        nextCount.setPadding(0, dp(3), 0, dp(10));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false); row.setClipToPadding(false);                  // the focused pill grows: never cut
-        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.setPadding(dp(2), dp(4), dp(2), dp(2));
         TextView go = chip("Play now", true, v -> { ExoPlayerPlugin.autoNext = true; finishWith(true); });
         TextView no = chip("Not now", false, v -> { if (nextInCredits) dismissNext(); else finishWith(true); });
         row.addView(go); row.addView(no);
         card.addView(h1); card.addView(h2); card.addView(nextCount); card.addView(row);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(460), -2, Gravity.BOTTOM | Gravity.END);
-        lp.rightMargin = dp(48); lp.bottomMargin = dp(48);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(290), -2, Gravity.BOTTOM | Gravity.END);
+        lp.rightMargin = dp(32); lp.bottomMargin = dp(34);
+        nextLayer.setBackgroundColor(0);
         nextLayer.addView(card, lp);
         go.requestFocus();
         if (autoNextOn) handler.postDelayed(nextTick, 1000);
@@ -2692,7 +2694,39 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN) touched = true;                  // someone is there: no "still watching?" this episode
+        int k = e.getKeyCode();
+        if ((k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) && controlsOn && !menuOn && !nextOn && !errOn && !handing && !scrubbing && !phone) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && rowStep(k == KeyEvent.KEYCODE_DPAD_UP)) { scheduleHide(); return true; }
+            if (e.getAction() == KeyEvent.ACTION_UP && rowOf(getCurrentFocus()) >= 0) return true;
+        }
         return super.dispatchKeyEvent(e);
+    }
+
+    /* ---- the controls are three rows: top (back, episodes, next), the seek row (play, the bar), the bottom (audio, subtitles…).
+       Up / Down go to the row above / below and always land on its first item on the left (Skip intro, when shown, sits between) ---- */
+    private LinearLayout rowTop, rowSeek, rowCtl;
+    private View[] rowList() { return new View[]{rowTop, segBtn != null && segBtn.getVisibility() == View.VISIBLE && segBtn.isFocusable() ? segBtn : null, rowSeek, rowCtl}; }
+    private int rowOf(View f) {
+        if (f == null) return -1;
+        View[] rs = rowList();
+        for (int i = 0; i < rs.length; i++) { if (rs[i] == null) continue; for (View v = f; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) if (v == rs[i]) return i; }
+        return -1;
+    }
+    private View firstIn(View r) {
+        if (r == null || r.getVisibility() != View.VISIBLE) return null;
+        if (!(r instanceof ViewGroup)) return r.isFocusable() && r.isShown() ? r : null;
+        ViewGroup g = (ViewGroup) r;
+        if (g.isFocusable() && g.isShown()) return g;
+        for (int i = 0; i < g.getChildCount(); i++) { View x = firstIn(g.getChildAt(i)); if (x != null) return x; }   // children in order: the leftmost first
+        return null;
+    }
+    private boolean rowStep(boolean up) {
+        int at = rowOf(getCurrentFocus()); if (at < 0) return false;
+        View[] rs = rowList();
+        for (int i = at + (up ? -1 : 1); i >= 0 && i < rs.length; i += up ? -1 : 1) {
+            View t = firstIn(rs[i]); if (t != null) { t.requestFocus(); return true; }
+        }
+        return true;                                                         // the top or bottom row: nowhere further
     }
 
     /** "Not now" during the credits: the card goes, the credits play on, and at the end it's back to the show */
