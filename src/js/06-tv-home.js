@@ -1,7 +1,7 @@
 /* ---------- TV home: full-bleed hero that follows the focused title ---------- */
 let tvHeroCtx = null, tvHeroT = 0;
 function buildTvHero(){
-  return h('div', {class:'tvhero'}, h('div', {class:'tbg'}), h('div', {class:'tin'}), h('div', {class:'tdots', 'aria-hidden':'true'}));
+  return h('div', {class:'tvhero'}, h('div', {class:'tbleed', 'aria-hidden':'true'}), h('div', {class:'tbg'}), h('div', {class:'tin'}), h('div', {class:'tdots', 'aria-hidden':'true'}));
 }
 function setTvHero(ctx, instant){
   const box = $('#rows .tvhero'); if (!box || !ctx) return;
@@ -10,7 +10,7 @@ function setTvHero(ctx, instant){
   const m = ctx.m, tbg = box.querySelector('.tbg'), tin = box.querySelector('.tin');
   const src = m.background || m.poster;
   if (src && !(tbg.lastChild && tbg.lastChild.dataset.src === src)) {
-    tbg.style.setProperty('--bgi', `url("${String(src).replace(/"/g, '%22')}")`);
+    box.style.setProperty('--bgi', `url("${String(src).replace(/"/g, '%22')}")`);   // also the blurred bleed under the hero
     const img = h('img', {alt:'', 'data-src':src}); img.onerror = () => img.remove();
     img.onload = () => {                                                  // cross-fade: the new picture fades in while the old one fades out, then the old one goes
       if (tbg.lastChild !== img) { img.remove(); return; }                 // a newer title was picked meanwhile
@@ -73,12 +73,17 @@ function heroTrailer(ctx){
   const m = ctx.m, k = String(m.id || '');
   if (!trailerMem.has(k)) trailerMem.set(k, (async () => {
     const own = (m.trailerStreams || []).map(x => x && x.ytId).find(Boolean) || (m.trailers || []).map(x => x && x.source).find(Boolean);
-    if (own) return own;
-    if (!tmKey() || typeof tmRef !== 'function') return null;
-    const r = await tmRef(m, ctx.type); if (!r || !r.id) return null;
-    const vs = ((await tmdbGet(`/${r.k}/${r.id}/videos?language=en-US`, tmKey())).results || []).filter(x => x.site === 'YouTube');
-    const v = vs.find(x => x.type === 'Trailer' && x.official) || vs.find(x => x.type === 'Trailer') || vs.find(x => x.type === 'Teaser') || vs[0];
-    return v ? v.key : null;
+    try {                                                                  // always the English trailer (an addon's can be in another language)
+      if (tmKey() && typeof tmRef === 'function') {
+        const r = await tmRef(m, ctx.type);
+        if (r && r.id) {
+          const vs = ((await tmdbGet(`/${r.k}/${r.id}/videos?language=en-US`, tmKey())).results || []).filter(x => x.site === 'YouTube' && (!x.iso_639_1 || x.iso_639_1 === 'en'));
+          const v = vs.find(x => x.type === 'Trailer' && x.official) || vs.find(x => x.type === 'Trailer') || vs.find(x => x.type === 'Teaser') || vs[0];
+          if (v) return v.key;
+        }
+      }
+    } catch {}
+    return own || null;
   })().catch(() => null));
   return trailerMem.get(k);
 }
@@ -86,18 +91,24 @@ const ytCmd = (f, func, args = []) => { try { f.contentWindow.postMessage(JSON.s
 function heroPrevArm(ctx){
   heroPrevStop();
   if (!document.body.classList.contains('tv') || uiGet().previews === false) return;
-  const my = prevFor = {ctx};
-  heroTrailer(ctx);                                                        // looked up during the 3 s
-  prevT = setTimeout(async () => {
+  const my = prevFor = {ctx, at:Date.now() + 3000};
+  heroTrailer(ctx);
+  prevT = setTimeout(async () => {                                         // a moment on the button: it starts loading, out of sight, so it's ready at 3 s
     const id = await heroTrailer(ctx), box = $('#rows .tvhero');
     if (prevFor !== my || !id || !box || tvHeroCtx !== ctx || layersOpen.length) return;
-    heroPause(600000);                                                     // no slide change while it plays
     const f = h('iframe', {class:'tprev', tabindex:'-1', title:'', allow:'autoplay; encrypted-media',
       src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`});
     f.addEventListener('load', () => { try { f.contentWindow.postMessage(JSON.stringify({event:'listening', id:'hero'}), '*'); } catch {} });
     my.f = f; box.querySelector('.tbg').append(f);
-    my.giveUp = setTimeout(() => { if (prevFor === my && !my.on) heroPrevStop(); }, 10000);   // never started (blocked, no connection): the picture stays
-  }, 3000);
+    my.giveUp = setTimeout(() => { if (prevFor === my && !my.on) heroPrevStop(); }, 12000);   // never started (blocked, no connection): the picture stays
+  }, 350);
+}
+/* the trailer comes into view (3 s after you landed on the button, and never before it has played a moment) and its sound comes up */
+function heroPrevShow(my){
+  if (prevFor !== my || my.on || !my.f) return;
+  my.on = true; heroPause(600000);                                         // no slide change while it plays
+  my.f.classList.add('on'); const box = $('#rows .tvhero'); if (box) box.classList.add('vid');
+  ytCmd(my.f, 'setVolume', [70]); ytCmd(my.f, 'unMute');
 }
 function heroPrevStop(){
   clearTimeout(prevT); const my = prevFor; prevFor = null; if (!my) return;
@@ -109,7 +120,7 @@ window.addEventListener('message', e => {
   const my = prevFor; if (!my || !my.f || e.source !== my.f.contentWindow) return;
   let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
   const st = d && d.info && d.info.playerState;
-  if (st === 1 && !my.on) { my.on = true; my.f.classList.add('on'); const box = $('#rows .tvhero'); if (box) box.classList.add('vid'); ytCmd(my.f, 'unMute'); ytCmd(my.f, 'setVolume', [70]); }
+  if (st === 1 && !my.playing) { my.playing = true; setTimeout(() => heroPrevShow(my), Math.max(700, my.at - Date.now())); }
   if (st === 0) heroPrevStop();                                            // the trailer ended
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) heroPrevStop(); });

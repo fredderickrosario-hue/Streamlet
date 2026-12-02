@@ -98,3 +98,12 @@ body.tv.rowsfix .tvhero .tbg{bottom:calc(var(--vh,1vh) * 34)}
 .tvhero .hb.tinfo{padding:10px 24px;font-size:16px;border-radius:12px !important;gap:8px}
 .tvhero .hb.tinfo svg{width:19px;height:19px}
 body:not(.tv) .tvhero .hb.tinfo{padding:9px 22px;font-size:15px;border-radius:10px !important}
+/* the hero's picture (and trailer) fades out at the bottom into a blurred copy of itself that bleeds down under the rows */
+.tvhero .tbleed{position:absolute;left:0;right:0;top:42%;bottom:calc(var(--vh,1vh) * -26);pointer-events:none;background:var(--bgi) center 70%/cover no-repeat;
+  filter:blur(46px) saturate(1.25) brightness(.5);opacity:.85;transform:scale(1.08);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 34%,#000 52%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 34%,#000 52%,transparent 100%)}
+body:not(.tv) .tvhero .tbleed{display:none}
+body.tv .tvhero .tbg{-webkit-mask-image:linear-gradient(to right,rgba(0,0,0,.34) 0,rgba(0,0,0,.2) 24%,#000 62%),linear-gradient(to bottom,#000 58%,transparent 100%);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to right,rgba(0,0,0,.34) 0,rgba(0,0,0,.2) 24%,#000 62%),linear-gradient(to bottom,#000 58%,transparent 100%);mask-composite:intersect}
+body.tv.rowsfix .tvhero .tbleed{top:12%;bottom:calc(var(--vh,1vh) * 20);opacity:.6}
+body.tv .tvhero::after{bottom:calc(var(--vh,1vh) * -26)}   /* the side shade goes down with the bleed: no edge where the hero ends */
