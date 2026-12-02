@@ -1,7 +1,19 @@
 /* ---------- TV home: full-bleed hero that follows the focused title ---------- */
 let tvHeroCtx = null, tvHeroT = 0;
 function buildTvHero(){
-  return h('div', {class:'tvhero'}, h('div', {class:'tbleed', 'aria-hidden':'true'}), h('div', {class:'tbg'}), h('div', {class:'tin'}), h('div', {class:'tdots', 'aria-hidden':'true'}));
+  homeBuiltAt = Date.now();
+  return h('div', {class:'tvhero'}, h('div', {class:'tbleed', 'aria-hidden':'true'}, h('canvas', {width:'48', height:'30'})), h('div', {class:'tbg'}), h('div', {class:'tin'}), h('div', {class:'tdots', 'aria-hidden':'true'}));
+}
+/* the blurred bleed under the hero: the picture's lower part drawn tiny (48 x 30) and stretched, which blurs it for free.
+   A CSS blur over that much of the screen cost the TV every frame */
+function bleedPaint(box, img){
+  const c = box && box.querySelector('.tbleed canvas'); if (!c || !img || !img.naturalWidth) return;
+  try {
+    const x = c.getContext('2d'), w = img.naturalWidth, hh = img.naturalHeight;
+    x.filter = 'blur(1.5px)'; x.clearRect(0, 0, c.width, c.height);
+    x.drawImage(img, 0, hh * .35, w, hh * .65, -3, -3, c.width + 6, c.height + 6);
+    x.filter = 'none'; x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(0, 0, c.width, c.height);
+  } catch {}
 }
 function setTvHero(ctx, instant){
   const box = $('#rows .tvhero'); if (!box || !ctx) return;
@@ -14,7 +26,7 @@ function setTvHero(ctx, instant){
     const img = h('img', {alt:'', 'data-src':src}); img.onerror = () => img.remove();
     img.onload = () => {                                                  // cross-fade: the new picture fades in while the old one fades out, then the old one goes
       if (tbg.lastChild !== img) { img.remove(); return; }                 // a newer title was picked meanwhile
-      requestAnimationFrame(() => { img.classList.add('on', 'z'); for (const o of [...tbg.children]) if (o !== img) o.classList.remove('on'); });
+      requestAnimationFrame(() => { img.classList.add('on', 'z'); for (const o of [...tbg.children]) if (o !== img) o.classList.remove('on'); bleedPaint(box, img); });
       setTimeout(() => { for (const o of [...tbg.children]) if (o !== img && !o.classList.contains('on')) o.remove(); }, 1000);
     };
     img.src = src; tbg.append(img);
@@ -88,22 +100,30 @@ function heroTrailer(ctx){
   return trailerMem.get(k);
 }
 const ytCmd = (f, func, args = []) => { try { f.contentWindow.postMessage(JSON.stringify({event:'command', func, args}), '*'); } catch {} };
+/* YouTube's player runs on the app's own thread while it starts (a second or two of work on a TV): it only loads once you rest
+   on the button (1.2 s), never while the Home page is still being built, and goes as soon as you move */
+let homeBuiltAt = 0;
 function heroPrevArm(ctx){
   heroPrevStop();
   if (!document.body.classList.contains('tv') || uiGet().previews === false) return;
   const my = prevFor = {ctx, at:Date.now() + 3000};
   heroTrailer(ctx);
-  prevT = setTimeout(async () => {                                         // a moment on the button: it starts loading, out of sight, so it's ready at 3 s
+  const wait = Math.max(1200, homeBuiltAt + 4000 - Date.now());           // Home just opened: its rows first
+  my.at = Math.max(my.at, Date.now() + wait + 1500);
+  prevT = setTimeout(async () => {
     const id = await heroTrailer(ctx), box = $('#rows .tvhero');
     if (prevFor !== my || !id || !box || tvHeroCtx !== ctx || layersOpen.length) return;
     const f = h('iframe', {class:'tprev', tabindex:'-1', title:'', allow:'autoplay; encrypted-media',
-      src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`});
-    f.addEventListener('load', () => { try { f.contentWindow.postMessage(JSON.stringify({event:'listening', id:'hero'}), '*'); } catch {} });
+      src:`https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&cc_load_policy=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`});
+    /* the player answers only once it's ready to listen: asked again every 250 ms until it does (it sometimes never did: no trailer) */
+    const hello = () => { try { f.contentWindow.postMessage(JSON.stringify({event:'listening', id:'hero'}), '*'); } catch {} };
+    f.addEventListener('load', () => { hello(); my.hi = setInterval(() => { if (my.heard || prevFor !== my) clearInterval(my.hi); else hello(); }, 250); });
     my.f = f; box.querySelector('.tbg').append(f);
-    my.giveUp = setTimeout(() => { if (prevFor === my && !my.on) heroPrevStop(); }, 12000);   // never started (blocked, no connection): the picture stays
-  }, 350);
+    my.giveUp = setTimeout(() => { if (prevFor === my && !my.on) heroPrevStop(); }, 15000);   // never started (blocked, no connection): the picture stays
+  }, wait);
 }
-/* the trailer comes into view (3 s after you landed on the button, and never before it has played a moment) and its sound comes up */
+/* the trailer comes into view once it has really been playing for a while (YouTube's own icons at the start are over),
+   and not before 3 s on the button; then its sound comes up */
 function heroPrevShow(my){
   if (prevFor !== my || my.on || !my.f) return;
   my.on = true; heroPause(600000);                                         // no slide change while it plays
@@ -112,16 +132,22 @@ function heroPrevShow(my){
 }
 function heroPrevStop(){
   clearTimeout(prevT); const my = prevFor; prevFor = null; if (!my) return;
-  clearTimeout(my.giveUp);
+  clearTimeout(my.giveUp); clearInterval(my.hi);
   const box = $('#rows .tvhero'); if (box) box.classList.remove('vid');
-  if (my.f) { const f = my.f; f.classList.remove('on'); setTimeout(() => f.remove(), 600); heroPause(8000); }
+  if (my.f) { const f = my.f; f.classList.add('off'); f.classList.remove('on'); setTimeout(() => f.remove(), 350); heroPause(8000); }
 }
 window.addEventListener('message', e => {
   const my = prevFor; if (!my || !my.f || e.source !== my.f.contentWindow) return;
   let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
-  const st = d && d.info && d.info.playerState;
-  if (st === 1 && !my.playing) { my.playing = true; setTimeout(() => heroPrevShow(my), Math.max(700, my.at - Date.now())); }
-  if (st === 0) heroPrevStop();                                            // the trailer ended
+  my.heard = true;
+  const inf = (d && d.info) || {}, st = inf.playerState;
+  if (typeof inf.duration === 'number' && inf.duration > 0) my.dur = inf.duration;
+  if (st === 1 && !my.playing) { my.playing = true; my.t1 = Date.now(); }
+  const t = typeof inf.currentTime === 'number' ? inf.currentTime : null;
+  if (my.playing && !my.on && ((t != null && t >= 1.5) || Date.now() - my.t1 >= 2000)) {   // well under way: nothing of YouTube's left on screen
+    clearTimeout(my.showT); my.showT = setTimeout(() => heroPrevShow(my), Math.max(0, my.at - Date.now()));
+  }
+  if (st === 0 || (my.dur && t != null && t > my.dur - 1.6)) heroPrevStop();   // the end: gone before YouTube's end screen shows
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) heroPrevStop(); });
 /* where you are, for the freeze log (00-diagnostics.js) */
@@ -203,7 +229,7 @@ async function heroBuild(first, tok){
   if (!seen.has(first.m.id)) add(first, 'Pick for you');
   for (const x of mix(pool)) { if (out.length >= 8) break; add(x, 'Pick for you'); }          // 3. the rest
   if (tok !== heroTok || !out.length) return;
-  heroSlides = out.slice(0, 8); heroIdx = 0;
+  heroSlides = out.slice(0, 8); heroIdx = 0; homeBuiltAt = Date.now();
   if (typeof artFor === 'function') heroSlides.forEach(x => { if (!x.m.logo) artFor(x.m).catch(() => {}); });   // their logos, ready before they show
   setTvHero(heroSlides[0], false);
   if (heroSlides.length > 1 && !heroTimer) heroTimer = setInterval(heroTick, 9000);

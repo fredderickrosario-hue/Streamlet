@@ -267,3 +267,5 @@ Add a TMDB key in Settings first ||| Ajoutez d’abord une clé TMDB dans les Pa
 Play from the beginning ||| Lire depuis le début ||| Reproducir desde el principio
 Choose a source ||| Choisir une source ||| Elegir una fuente
 Watched up to here ||| Vu jusqu’ici ||| Visto hasta aquí
+Trailers on Home ||| Bandes-annonces à l’accueil ||| Tráilers en el inicio
+On the TV, resting on More info for 3 s plays the title's trailer ||| Sur la télé, rester 3 s sur Plus d’infos lance la bande-annonce du titre ||| En la tele, quedarte 3 s en Más información reproduce el tráiler del título
