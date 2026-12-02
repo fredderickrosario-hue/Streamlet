@@ -356,9 +356,9 @@ async function playNative(s, title, ctx){
       if (r && itemId && typeof r.subDelay === 'number') { const m = mapGet('streamlet.subdelay'); if (r.subDelay) m[itemId] = r.subDelay; else delete m[itemId]; lsSet('streamlet.subdelay', m); }
       if (r && r.autoNext && ctx && ctx.next) {                              // episodes in a row with no one touching the remote: after the 3rd, the player asks first
         const chain = r.byTimer && !r.touched ? (ctx.chain || 0) + 1 : 0;
-        setTimeout(() => autoPlayNext({...ctx, chain}, used), 60);
+        queueMicrotask(() => autoPlayNext({...ctx, chain}, used));          // straight away (timers can be held back while the app is behind the player)
       }
-      else if (r && r.pick && ctx && ctx.eps) setTimeout(() => playEpisodeOf(ctx, r.pick.season, r.pick.episode, used), 60);
+      else if (r && r.pick && ctx && ctx.eps) queueMicrotask(() => playEpisodeOf(ctx, r.pick.season, r.pick.episode, used));
     }
   } catch (e) { toast("Couldn't start the native player: " + ((e && e.message) || e)); if (ctx && ctx.fromNext && N.closePlayer) N.closePlayer().catch(() => {}); }
   finally { try { handle.remove(); } catch {} if (!$('#home').hidden) renderCW(); }
@@ -397,27 +397,33 @@ async function prepNext(ctx, prev){
   const N = nativePlayer(), nx = ctx && ctx.next;
   if (!nx || !ctx.info || ctx.offline || (nextPrep && nextPrep.id === nx.id && Date.now() - nextPrep.at < 3 * 3600e3)) return;
   const p = nextPrep = {id:nx.id, show:ctx.info.item.id, at:Date.now()};
-  try {
+  p.done = (async () => {                                                      // in two steps: the sources (and the real file link), then subtitles, intro times, more languages
     const {all, alt} = await epFetch(ctx, nx);
     let st = epPick(all, ctx, prev).st;
     for (let k = 0; st && N && k < 3; k++) {                                // Real-Debrid gets the file ready now; a packed (RAR) release is set aside for another
       try { await withTimeout(N.resolveLink({url:st.url}), 30000); break; }
       catch (e) { if (!/archive/.test(String((e && e.message) || e))) break; badStreams.add(st); badSet(st); st = epPick(all, ctx, prev).st; }
     }
+    if (nextPrep !== p || !all.length) return;
+    Object.assign(p, {all, alt});
     const [next, rest] = epAfter(ctx, nx), nctx = epCtx(ctx, nx, alt, next, rest);
     const [subs, segs, more] = await Promise.all([withTimeout(collectSubs(nctx), 15000).catch(() => []), withTimeout(fetchSegments(nctx), 8000).catch(() => null), withTimeout(langMore(nctx), 20000).catch(() => [])]);
-    if (nextPrep === p) Object.assign(p, {all, alt, subs, segs, more, ready:true});
-  } catch { if (nextPrep === p) nextPrep = null; }
+    Object.assign(p, {subs, segs, more, ready:true});
+  })().catch(() => {});
+  await p.done;
+  if (nextPrep === p && !p.all) nextPrep = null;
 }
 async function playEpisode(ctx, nx, prev, rest, next){
-  const pr = nextPrep && nextPrep.ready && nextPrep.id === nx.id && nextPrep.show === ctx.info.item.id && Date.now() - nextPrep.at < 3 * 3600e3 ? nextPrep : null;
+  let pr = nextPrep && nextPrep.id === nx.id && nextPrep.show === ctx.info.item.id && Date.now() - nextPrep.at < 3 * 3600e3 ? nextPrep : null;
+  if (pr && !pr.ready) await Promise.race([pr.done, sleep(pr.all ? 2500 : 10000)]);   // still getting ready ("Play now" pressed early): its work is waited for, not done twice
+  if (pr && !pr.all) pr = null;
   if (pr) nextPrep = null;
   const N = nativePlayer();
   if (!pr) toast('Loading ' + (nx.title ? nx.title : 'episode ' + nx.episode) + '…');
   const {all:found, alt} = pr || await epFetch(ctx, nx);
   const {all, st} = epPick(found, ctx, prev);
   if (!st) { toast('No sources found for that episode.'); if (N && N.closePlayer) N.closePlayer().catch(() => {}); return; }   // the player waiting for it closes
-  return playNative(st, ctx.info.item.name, {...epCtx(ctx, nx, alt, next, rest), _list:all, _prep:pr, chain:ctx.chain || 0, fromNext:true});
+  return playNative(st, ctx.info.item.name, {...epCtx(ctx, nx, alt, next, rest), _list:all, _prep:pr && pr.ready ? pr : null, chain:ctx.chain || 0, fromNext:true});
 }
 function saveProgress(force){ const v = $('#vid'); recordProgress(pl.ctx, pl.stream, v.currentTime, v.duration, force); }
 let lastRec = {k:'', t:0};

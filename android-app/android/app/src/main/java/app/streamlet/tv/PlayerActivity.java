@@ -383,7 +383,10 @@ public class PlayerActivity extends Activity {
 
         playerListener = new Player.Listener() {
             @Override
-            public void onRenderedFirstFrame() { artGone(); }
+            public void onRenderedFirstFrame() {
+                artGone();
+                if (handAt > 0) { long ms = System.currentTimeMillis() - handAt; handAt = 0; if (ms < 120000) AppLog.add("PLAYER", "next episode on screen " + String.format(java.util.Locale.US, "%.1f", ms / 1000.0) + " s after the last one ended"); }
+            }
             @Override
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) onEnded();
@@ -593,7 +596,7 @@ public class PlayerActivity extends Activity {
     private static java.lang.ref.WeakReference<PlayerActivity> live = null;
     /** more sources per language, found by the app after the video started (merged, nothing tried twice) */
     static void addLang(final String json) {
-        final PlayerActivity a = live == null ? null : live.get(); if (a == null || json == null) return;
+        final PlayerActivity a = live == null ? null : live.get(); if (a == null || json == null || a.handing) return;   // the player waiting for the next episode: not for it
         a.runOnUiThread(() -> {
             try {
                 JSONObject in = new JSONObject(json);
@@ -1303,7 +1306,7 @@ public class PlayerActivity extends Activity {
     private void creditsCheck(long cp) {
         if (nextOn || nextRefused || nextTitle.isEmpty() || nextLayer == null || errOn || menuOn || player == null || !player.isPlaying()) return;
         long d = player.getDuration(); if (d == C.TIME_UNSET || d <= 0) return;
-        boolean credits = segOutro != null ? cp >= segOutro[0] && cp < segOutro[1] - 1500 : isEpisode && cp > 60000 && d - cp <= 25000;
+        boolean credits = segOutro != null ? cp >= segOutro[0] - 5000 && cp < segOutro[1] - 1500 : isEpisode && cp > 60000 && d - cp <= 30000;   // the card comes 5 s before the credits
         if (!credits || (autoSkipOn && segOutro != null && !creditsDismissed)) return;   // credits about to be skipped: the card comes at the end
         showNext(true);
     }
@@ -2527,16 +2530,22 @@ public class PlayerActivity extends Activity {
     /* ---- another episode is on its way: this player stays up (paused, dimmed, spinning) until the new one covers it,
        so the app never flashes in between. Back leaves; nothing coming within 30 s closes it ---- */
     boolean handing = false;
+    static long handAt = 0;                  // when the last episode handed over: the next one logs how long it took to show
     private void handOff(String label) {
-        handing = true;
-        if (player != null) { player.pause(); player.setVolume(0f); }
+        handing = true; handAt = System.currentTimeMillis();
         handler.removeCallbacksAndMessages(null);
+        /* everything let go now, not when Android gets round to destroying this screen: a paused player keeps downloading
+           and keeps the video decoder (TVs often have only one), so the next episode was starved and took 20 s+ */
+        probePool.shutdownNow(); thumbPool.shutdownNow(); thumbWant.clear(); thumbsBroken = true;
+        if (fx != null) { try { fx.release(); } catch (Throwable ignored) { } fx = null; }
+        if (player != null) { try { player.release(); } catch (Throwable ignored) { } player = null; }
+        AppLog.add("PLAYER", "waiting for the next episode (this player let go of the video)");
         if (controlsOn) { controls.setVisibility(View.GONE); controlsOn = false; }
         if (menuOn && menuLayer != null) { menuLayer.removeAllViews(); menuLayer.setVisibility(View.GONE); menuOn = false; }
         if (segBtn != null) segBtn.setVisibility(View.GONE);
         if (nextLayer != null) { nextLayer.removeAllViews(); nextLayer.setVisibility(View.GONE); }
         FrameLayout w = new FrameLayout(this);
-        w.setBackgroundColor(0xD9000000);
+        w.setBackgroundColor(0xFF000000);
         w.setClickable(true);
         root.addView(w, new FrameLayout.LayoutParams(-1, -1));
         View sp = new Spin(this);
