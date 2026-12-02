@@ -195,7 +195,7 @@ public class PlayerActivity extends Activity {
     private final List<Combo> presets = new ArrayList<>();
     private String presetSig = "";
     private View playBtn, menuOpener;
-    private ImageView playIcon;
+    private GIcon playIcon;
     private boolean controlsOn = false, menuOn = false, seekPending = false;
     private float speed = 1f;
     private boolean phone = false;
@@ -224,8 +224,13 @@ public class PlayerActivity extends Activity {
         if (player == null) return;
         if (!scrubbing) { scrubbing = true; seekPending = true; scrubResume = player.isPlaying(); player.pause(); }
         handler.removeCallbacks(hideRun); handler.removeCallbacks(thumbHide);
-        posTx.setText(fmt(p));
+        posTx.setText(fmt(p)); remainAt(p);
         showThumbs(p);
+    }
+    /** the time left, counted from where the marker is (moves with it while scrubbing) */
+    private void remainAt(long p) {
+        long d = player == null ? C.TIME_UNSET : player.getDuration();
+        if (d != C.TIME_UNSET && d > 0 && durTx != null) durTx.setText("\u2212" + fmt(d - Math.max(0, p)));
     }
     /** OK: jump to the marker and carry on as before */
     private void scrubCommit() {
@@ -240,7 +245,7 @@ public class PlayerActivity extends Activity {
     private void scrubCancel() {
         if (!scrubbing) return;
         scrubbing = false; seekPending = false;
-        if (player != null) { seek.setProgress((int) player.getCurrentPosition()); posTx.setText(fmt(player.getCurrentPosition())); if (scrubResume) player.play(); }
+        if (player != null) { seek.setProgress((int) player.getCurrentPosition()); posTx.setText(fmt(player.getCurrentPosition())); remainAt(player.getCurrentPosition()); if (scrubResume) player.play(); }
         thumbHide.run(); scheduleHide();
     }                                  // the last jump: a retry after it resumes there, not before it
     private final Runnable seekRun = new Runnable() { @Override public void run() {
@@ -900,17 +905,38 @@ public class PlayerActivity extends Activity {
         return iv;
     }
 
+    /** an icon that, focused, is painted with the accent gradient (not one flat color) */
+    private class GIcon extends ImageView {
+        private boolean grad = false;
+        private final Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        GIcon(Context c) { super(c); gp.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)); setColorFilter(Color.WHITE); }
+        void setGrad(boolean on) { if (grad != on) { grad = on; invalidate(); } }
+        @Override protected void onDraw(Canvas c) {
+            if (!grad) { super.onDraw(c); return; }
+            int w = getWidth(), h = getHeight(), sc = c.saveLayer(0, 0, w, h, null);
+            super.onDraw(c);                                                     // the icon's shape (white)...
+            gp.setShader(new android.graphics.LinearGradient(0, 0, w, h, accent, accent2, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, gp);                                          // ...filled with the gradient
+            c.restoreToCount(sc);
+        }
+    }
+    /** text filled with the accent gradient (focused) */
+    private void gradText(TextView t, boolean on) {
+        t.setTextColor(Color.WHITE);
+        t.getPaint().setShader(on && t.getWidth() > 0 ? new android.graphics.LinearGradient(0, 0, t.getWidth(), t.getHeight(), accent, accent2, android.graphics.Shader.TileMode.CLAMP) : null);
+        t.invalidate();
+    }
+
     private FrameLayout circleBtn(int iconRes, int sizeDp, int iconDp, String badge, boolean mirror, View.OnClickListener c) {
         final FrameLayout b = new FrameLayout(this);
         b.setFocusable(true);
         b.setClickable(true);
         b.setOnClickListener(c);
-        final ImageView iv = new ImageView(this);
+        final GIcon iv = new GIcon(this);
         iv.setImageResource(iconRes);
-        iv.setColorFilter(Color.WHITE);
         iv.setAlpha(.6f);
         if (mirror) iv.setScaleX(-1f);
-        b.setOnFocusChangeListener((v, f) -> { iv.setColorFilter(f ? accent : Color.WHITE); iv.animate().alpha(f ? 1f : .6f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });   // focused: the icon itself turns the accent color
+        b.setOnFocusChangeListener((v, f) -> { iv.setGrad(f); iv.animate().alpha(f ? 1f : .6f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });   // focused: the icon itself turns the accent color
         b.addView(iv, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return b;
@@ -1040,11 +1066,10 @@ public class PlayerActivity extends Activity {
         play.setFocusable(true);
         play.setClickable(true);
         play.setOnClickListener(v -> togglePlay());
-        playIcon = new ImageView(this);
+        playIcon = new GIcon(this);
         playIcon.setImageResource(R.drawable.ic_p_pause);
-        playIcon.setColorFilter(Color.WHITE);
         playIcon.setAlpha(big ? 1f : .7f);
-        play.setOnFocusChangeListener((v, f) -> { playIcon.setColorFilter(f ? accent : Color.WHITE); if (!big) playIcon.animate().alpha(f ? 1f : .7f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });
+        play.setOnFocusChangeListener((v, f) -> { playIcon.setGrad(f); if (!big) playIcon.animate().alpha(f ? 1f : .7f).setDuration(120).start(); v.animate().scaleX(f ? 1.18f : 1f).scaleY(f ? 1.18f : 1f).setDuration(120).start(); });
         play.addView(playIcon, new FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER));
         playBtn = play;
         return play;
@@ -1054,16 +1079,15 @@ public class PlayerActivity extends Activity {
     private FrameLayout skipBtn(final boolean fwd) {
         FrameLayout b = new FrameLayout(this);
         b.setFocusable(true); b.setClickable(true);
-        ImageView iv = new ImageView(this);
+        GIcon iv = new GIcon(this);
         iv.setImageResource(R.drawable.ic_p_replay);
-        iv.setColorFilter(Color.WHITE);
         if (fwd) iv.setScaleX(-1f);
         b.addView(iv, new FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER));
         TextView t = text(String.valueOf(skipMs / 1000), 11, true);
         t.setShadowLayer(dp(3), 0, 0, 0xCC000000);
         b.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         b.setOnClickListener(v -> seekBy(fwd ? skipMs : -skipMs));
-        b.setOnFocusChangeListener((v, f) -> { iv.setColorFilter(f ? accent : Color.WHITE); t.setTextColor(f ? accent : Color.WHITE); v.animate().scaleX(f ? 1.15f : 1f).scaleY(f ? 1.15f : 1f).setDuration(120).start(); });
+        b.setOnFocusChangeListener((v, f) -> { iv.setGrad(f); gradText(t, f); v.animate().scaleX(f ? 1.15f : 1f).scaleY(f ? 1.15f : 1f).setDuration(120).start(); });
         return b;
     }
 
@@ -1403,7 +1427,7 @@ public class PlayerActivity extends Activity {
         seek.setListener(new ScrubL() {
             @Override public void onChange(int p, boolean fromUser) {
                 if (!fromUser) return;
-                posTx.setText(fmt(p));
+                posTx.setText(fmt(p)); remainAt(p);
                 showThumbs(p);
                 seekPending = true;
                 handler.removeCallbacks(seekRun);
