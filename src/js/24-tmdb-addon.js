@@ -453,7 +453,11 @@ async function tmMeta(type, id){
 /* TMDB and IMDb sometimes number a show's episodes differently (a double episode split in two on one side, merged on the other).
    Stream addons go by IMDb, so each TMDB episode is matched to its IMDb one by air date (and title when a day has several);
    the stream lookup then asks for that one (sid). parts: one TMDB episode that IMDb splits in two. */
+const epMapMem = new Map();                                               // show + its list -> the matches (the same list again: applied at once)
 async function tmEpMap(imdb, videos, enTitles){
+  const sig = [imdb, metaLang() || 'en', videos.length, ...videos.slice(0, 2).map(v => v && v.id), (videos[videos.length - 1] || {}).id].join('|');
+  const hit = epMapMem.get(sig);
+  if (hit) { const by = new Map(hit.map(r => [r[0], r])); for (const v of videos) { const r = v && by.get(v.id); if (r) { v.sid = r[1]; if (r[2] > 1) v.parts = r[2]; } } return; }
   const cm = (((await getJSON0(`https://v3-cinemeta.strem.io/meta/series/${imdb}.json`)) || {}).meta || {}).videos || [];   // raw IMDb list (getJSON would swap it for TMDB's order)
   const real = cm.filter(x => (x.season ?? 0) > 0 && x.episode);
   if (!real.length) return;
@@ -462,23 +466,34 @@ async function tmEpMap(imdb, videos, enTitles){
   const SMALL = new Set(['the', 'a', 'an', 'and', 'of']), PART = /\(\s*\d\s*\)|\bpart\s*\d|\bpt\.?\s*\d/i;
   const words = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(w => w && !SMALL.has(w));
   const close = (a, b) => { if (a.length < 2 || !b.length) return false; const B = new Set(b); return a.filter(w => B.has(w)).length / Math.max(new Set(a).size, B.size) >= .75; };
-  const ord = (a, b) => a.season - b.season || a.episode - b.episode;
+  const ord = (a, b) => a.x.season - b.x.season || a.x.episode - b.x.episode;
   const dated = new Set(real.map(x => String(x.released || '').slice(0, 10))).size > real.length / 3;   // Cinemeta's dates are real (not one placeholder for every episode)
   let en = null;                                                           // titles in another language can't match IMDb's English ones: TMDB's English titles are used
   if (!dated && enTitles && !/^en/.test(metaLang() || 'en')) { try { en = await enTitles(); } catch {} }
+  const t0 = performance.now();
+  /* IMDb's list read once into lookups (by day, by title, by season): a show with thousands of episodes used to be compared
+     episode against episode, millions of times, and froze the app for seconds */
+  const push = (m, k, r) => { const l = m.get(k); if (l) l.push(r); else m.set(k, [r]); };
+  const byDay = new Map(), byNm = new Map(), byWords = new Map(), bySeason = new Map(), partList = [];
+  for (const x of real) {
+    const name = x.name || x.title || '', dd = day(x.released), r = {x, nm:nm(name), wk:words(name), part:PART.test(name), dd:isNaN(dd) ? null : dd};
+    push(byNm, r.nm, r); push(bySeason, x.season, r);
+    if (r.part) partList.push(r); else push(byWords, r.wk.join(' '), r);
+    if (r.dd != null) push(byDay, Math.floor(r.dd / 864e5), r);
+  }
   const titleOf = v => (en && en.get(v.season + ':' + v.episode)) || v.title || v.name;
-  const tmDay = new Map(); for (const v of videos) if (v.season > 0 && v.released) { const k = String(v.released).slice(0, 10); tmDay.set(k, [...(tmDay.get(k) || []), v]); }
-  const near = (list, v) => { const same = list.filter(x => x.season === v.season); return same.length ? same : list; };   // the same title in another season: this season's first
+  const tmDay = new Map(); for (const v of videos) if (v.season > 0 && v.released) push(tmDay, String(v.released).slice(0, 10), v);
+  const near = (list, v) => { const same = list.filter(r => r.x.season === v.season); return same.length ? same : list; };   // the same title in another season: this season's first
   const got = new Map();                                                   // episode -> the IMDb one it is {s, e, n: how many IMDb parts}
   for (const v of videos) {
     if (!v || !(v.season > 0) || !v.episode) continue;
-    const raw = titleOf(v), t = nm(raw), kw = words(raw);
+    const raw = titleOf(v), t = nm(raw);
     let c = [], parts = 1;
     if (dated && v.released && !isNaN(day(v.released))) {
-      const d = day(v.released);
-      c = real.filter(x => x.released && Math.abs(day(x.released) - d) <= 864e5).sort(ord);
+      const d = day(v.released), dn = Math.floor(d / 864e5);
+      c = [dn - 1, dn, dn + 1].flatMap(k => byDay.get(k) || []).filter(r => Math.abs(r.dd - d) <= 864e5).sort(ord);
       if (c.length > 1) {
-        const tt = c.filter(x => nm(x.name || x.title) === t);
+        const tt = c.filter(r => r.nm === t);
         if (tt.length) c = tt;
         else {
           const same = tmDay.get(String(v.released).slice(0, 10)) || [v], at = same.indexOf(v);
@@ -489,35 +504,39 @@ async function tmEpMap(imdb, videos, enTitles){
       }
     }
     if (!c.length && t.length > 3) {                                       // no usable date (Cinemeta often has none): by title
-      c = near(real.filter(x => nm(x.name || x.title) === t), v).sort(ord);
-      if (!c.length && kw.length) c = near(real.filter(x => !PART.test(x.name || x.title || '') && words(x.name || x.title).join(' ') === kw.join(' ')), v).sort(ord);   // the same words ("The" and "and" aside)
-      if (!c.length) { c = near(real.filter(x => nm(x.name || x.title).startsWith(t) && PART.test(x.name || x.title || '')), v).sort(ord); if (c.length > 1) parts = c.length; }   // "Niagara" = "Niagara (1)" + "Niagara (2)"
-      if (!c.length) c = real.filter(x => x.season === v.season && !PART.test(x.name || x.title || '') && close(kw, words(x.name || x.title))).sort(ord);   // nearly the same title, same season
+      const kw = words(raw);
+      c = near(byNm.get(t) || [], v).sort(ord);
+      if (!c.length && kw.length) c = near(byWords.get(kw.join(' ')) || [], v).sort(ord);   // the same words ("The" and "and" aside)
+      if (!c.length) { c = near(partList.filter(r => r.nm.startsWith(t)), v).sort(ord); if (c.length > 1) parts = c.length; }   // "Niagara" = "Niagara (1)" + "Niagara (2)"
+      if (!c.length && kw.length >= 2) { const ss = bySeason.get(v.season) || []; if (ss.length <= 600) c = ss.filter(r => !r.part && close(kw, r.wk)).sort(ord); }   // nearly the same title, same season
     }
     if (!c.length) continue;
-    const pick = c[0]; got.set(v, {s:pick.season, e:pick.episode, n:parts});
+    const pick = c[0].x; got.set(v, {s:pick.season, e:pick.episode, n:parts});
     if (pick.season !== v.season || pick.episode !== v.episode || parts > 1) { v.sid = `${imdb}:${pick.season}:${pick.episode}`; if (parts > 1) v.parts = parts; }
   }
   /* an episode no title matched (renamed on one side): it follows the episodes around it in its season.
      Without this it kept its own number, which after a split double episode is IMDb's previous one (S6 E15 played E14) */
   const have = new Set(real.map(x => x.season + ':' + x.episode)), taken = new Set();
   for (const g of got.values()) for (let i = 0; i < g.n; i++) taken.add(g.s + ':' + (g.e + i));
-  const seasons = new Map(); for (const v of videos) if (v && v.season > 0 && v.episode) seasons.set(v.season, [...(seasons.get(v.season) || []), v]);
+  const seasons = new Map(); for (const v of videos) if (v && v.season > 0 && v.episode) push(seasons, v.season, v);
   for (const [S, list] of seasons) {
-    list.sort((a, b) => a.episode - b.episode);
     if (!list.some(v => got.has(v))) continue;
+    list.sort((a, b) => a.episode - b.episode);
+    const offs = new Array(list.length).fill(null);
+    let off = null;                                                        // the shift of the last match before it...
+    for (let i = 0; i < list.length; i++) { const g = got.get(list[i]); if (g) { if (g.s === S) off = g.e + g.n - 1 - list[i].episode; } else offs[i] = off; }
+    off = null;                                                            // ...or, at the start of a season, of the first match after it
+    for (let i = list.length - 1; i >= 0; i--) { const g = got.get(list[i]); if (g) { if (g.s === S) off = g.e - list[i].episode; } else if (offs[i] == null) offs[i] = off; }
     for (let i = 0; i < list.length; i++) {
-      const v = list[i]; if (got.has(v)) continue;
-      let off = null;
-      for (let j = i - 1; j >= 0 && off == null; j--) { const g = got.get(list[j]); if (g && g.s === S) off = g.e + g.n - 1 - list[j].episode; }
-      for (let j = i + 1; j < list.length && off == null; j++) { const g = got.get(list[j]); if (g && g.s === S) off = g.e - list[j].episode; }
-      if (off == null) continue;
-      const e = v.episode + off, k = S + ':' + e;
+      const v = list[i]; if (got.has(v) || offs[i] == null) continue;
+      const e = v.episode + offs[i], k = S + ':' + e;
       if (!have.has(k) || taken.has(k)) continue;
       taken.add(k); got.set(v, {s:S, e, n:1});
-      if (off) v.sid = `${imdb}:${S}:${e}`;
+      if (offs[i]) v.sid = `${imdb}:${S}:${e}`;
     }
   }
+  epMapMem.set(sig, videos.filter(v => v && v.sid).map(v => [v.id, v.sid, v.parts || 1]));
+  const ms = performance.now() - t0; if (ms > 250) try { sysLog('EPMAP', `${imdb}: ${videos.length} episodes matched in ${Math.round(ms)} ms`); } catch {}
 }
 /* a title from another addon (Cinemeta is English only) in the profile's language: TMDB's name, description, poster, logo
    and genres; for a show also its episode names and descriptions (only where both number the season the same way) */

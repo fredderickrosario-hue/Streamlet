@@ -124,6 +124,8 @@ window.addEventListener('message', e => {
   if (st === 0) heroPrevStop();                                            // the trailer ended
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) heroPrevStop(); });
+/* where you are, for the freeze log (00-diagnostics.js) */
+window.slowWhere = () => { try { const top = layersOpen[layersOpen.length - 1]; if (top) return top; const t = view && view.tab; return !$('#home').hidden ? (t === 'new' ? 'New & Hot' : t && t !== 'home' ? t + ' tab' : 'Home') : (document.querySelector('main > section:not([hidden])') || {}).id || ''; } catch { return ''; } };
 /* ---------- hero slideshow: new episodes of what you watch, confirmed new seasons, then recommendations ---------- */
 let heroSlides = [], heroIdx = 0, heroTimer = 0, heroHold = 0, heroTok = 0;
 const heroPause = (ms = 12000) => {
