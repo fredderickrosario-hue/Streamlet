@@ -7,7 +7,7 @@ const eoPrefs = () => mapGet('streamlet.eporder');
 const eoOn = id => eoPrefs()[id] === 'tmdb';
 const eoMem = new Map(), eoWait = new Map();
 async function eoVideos(id){                                              // TMDB's episode list for a show, kept 3 days
-  const lk = metaLang() || 'en', k = 'streamlet.eotm3.' + (lk === 'en' ? '' : lk + '.') + id, hit = eoMem.get(lk + id) || lsGet(k, null);   // per language: episode titles come in it
+  const lk = metaLang() || 'en', k = 'streamlet.eotm4.' + (lk === 'en' ? '' : lk + '.') + id, hit = eoMem.get(lk + id) || lsGet(k, null);   // per language: episode titles come in it
   if (hit && Date.now() - hit.t < 3 * 864e5 && Array.isArray(hit.v)) { eoMem.set(lk + id, hit); return hit.v; }
   if (eoWait.has(id)) return eoWait.get(id);                              // already on its way: one request, not one per caller
   const p = (async () => {
