@@ -141,7 +141,7 @@ body:not(.tv) .tvhero .tbg img.on{animation:centrex 9s ease-out both}
    you are on and a peek of the next one exist; every other row is hidden (not drawn at all). Up / Down swap which rows show; the page never scrolls. */
 body.tv #rows > .row, body.tv #rows > #cwBox, body.tv #rows > #pBox, body.tv #rows > .gstrip{position:relative;z-index:1}
 body.tv.rowsfix #rows :is(.row,.gstrip):not(.rshow){display:none}
-body.tv.rowsfix #rows > :not(:has(> .tvhero)):not(.rshow):not(:has(.rshow)){display:none}
+body.tv.rowsfix #rows > :not(.rvis){display:none}   /* .rvis: set by tvRows (12-tv-search-remote.js) */
 body.tv.rowsfix #rows .tvhero{margin-bottom:calc(var(--vh,1vh) * -24)}
 body.tv.rowsfix #rows .rcur{animation:rIn .18s cubic-bezier(.2,.7,.2,1)}
 body.tv.rowsfix #rows.rgo-u .rcur{animation-name:rInU}

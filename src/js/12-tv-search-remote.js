@@ -346,14 +346,25 @@ function tvSlot(el){
 const tvSlots = () => [...$('#rows').querySelectorAll(TV_SLOT)].filter(s => !s.hidden && s.querySelector(FOCUSABLE));
 function tvRows(slot, dir){
   const b = document.body, rows = $('#rows');
-  if (!slot) { b.classList.remove('rowsfix'); if (rows) rows.querySelectorAll('.rshow,.rcur').forEach(x => x.classList.remove('rshow', 'rcur')); return 0; }
+  if (!slot) { b.classList.remove('rowsfix'); if (rows) { rows.querySelectorAll('.rshow,.rcur').forEach(x => x.classList.remove('rshow', 'rcur')); (rows._vis || []).forEach(x => x.classList.remove('rvis')); rows._vis = []; } return 0; }
   const all = tvSlots(), i = all.indexOf(slot), was = rows.querySelector('.rcur');
   rows.querySelectorAll('.rshow,.rcur').forEach(x => x.classList.remove('rshow', 'rcur'));
   slot.classList.add('rshow', 'rcur'); if (i >= 0 && all[i + 1]) all[i + 1].classList.add('rshow');
-  if (i >= 0) [all[i - 1], all[i + 1], all[i + 2], all[i + 3]].forEach(r => prepRow(r, 12));   // the rows around it are ready before they show (what shows of them: the cards further right come as you move)
+  /* which of the page's blocks stay drawn (the hero's, and the ones holding these two rows), marked directly: the CSS used to
+     find them itself with :has(), re-checked across the whole page on every press */
+  const top = el => { while (el && el.parentElement !== rows) el = el.parentElement; return el; };
+  const vis = [top(rows.querySelector('.tvhero')), top(slot), i >= 0 ? top(all[i + 1]) : null].filter(Boolean);
+  for (const x of rows._vis || []) if (!vis.includes(x)) x.classList.remove('rvis');
+  for (const x of vis) x.classList.add('rvis');
+  rows._vis = vis;
+  /* the rows around it get ready once you stop on a row, not on every step: going down fast, the rows you only pass
+     no longer start their art lookups and downloads (dozens per second of holding the button) */
+  clearTimeout(tvRows.prep);
+  tvRows.prep = setTimeout(() => { if (!slot.classList.contains('rcur')) return; const a2 = tvSlots(), j = a2.indexOf(slot); if (j >= 0) [a2[j + 1], a2[j + 2], a2[j - 1]].forEach(r => prepRow(r, 12)); }, 220);
   b.classList.add('rowsfix');
   rows.classList.toggle('rgo-u', dir === 'up');
-  if (was && was !== slot) { slot.style.animation = 'none'; void slot.offsetWidth; slot.style.animation = ''; }   // replay the short slide-in
+  const now = Date.now(), quick = now - (tvRows.at || 0) < 260; tvRows.at = now;
+  rows.classList.toggle('rquick', quick);                                  // racing through: no slide-in (CSS rIn) on each row; and never a forced re-layout to replay it
   return 0;
 }
 /* Up / Down on the TV home carousel: the previous / next row (hidden rows can't be found on screen, so go by order) */

@@ -97,7 +97,27 @@ const later = (ms, fn) => new Promise(r => setTimeout(() => { fn(); r(); }, ms))
       for (let i = 0; i < 6; i++) { await ev(() => { window.__b.lt = []; }); await ev(() => scrollBy(0, 600)); await p.waitForTimeout(1200); const lt = await ev(() => window.__b.lt); steps.push(Math.round(lt.reduce((a, x) => a + x, 0))); }
     }
     const picsAfterSteps = net.pics;
-    results[phase] = { allRowsMs: allIn, ...load, net: netLoad, stepsBusyMs: steps, picsAfterSteps };
+    /* rapid moves (TV): back up to the top, then 14 presses down 70 ms apart, like holding the button; frames and freezes meanwhile */
+    let rapid = null;
+    if (W === 'tv') {
+      await ev(() => { const b = document.querySelector('#rows .tvhero .hb'); tvRows(null); if (b) b.focus(); });
+      await p.waitForTimeout(1500);
+      await ev(() => { window.__b.lt = []; window.__f = []; let last = performance.now(); const tick = t => { window.__f.push(t - last); last = t; if (window.__f.length < 400) window.__fr = requestAnimationFrame(tick); }; window.__fr = requestAnimationFrame(tick); });
+      await cdp.send('Performance.enable').catch(() => {});
+      const pm = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
+      const m0 = await pm();
+      await ev(() => { window.__lat = []; if (!window.__latOn) { window.__latOn = 1; addEventListener('keydown', e => { const t = e.timeStamp; requestAnimationFrame(() => requestAnimationFrame(() => window.__lat.push(performance.now() - t))); }, true); } });
+      const r0 = Date.now(), p0 = net.pics, a0 = net.api;
+      for (let i = 0; i < 14; i++) { await p.keyboard.press('ArrowDown'); await p.waitForTimeout(70); }
+      const pressMs = Date.now() - r0;
+      await p.waitForTimeout(2500);
+      rapid = await ev(() => { cancelAnimationFrame(window.__fr); const f = window.__f.slice(1), lt = window.__b.lt; return { frames: f.length, slowFrames: f.filter(x => x > 50).length, worstFrameMs: Math.round(Math.max(0, ...f)), jankMs: Math.round(f.filter(x => x > 50).reduce((a, x) => a + x - 16.7, 0)), longMsTotal: Math.round(lt.reduce((a, x) => a + x, 0)), row: (document.activeElement.closest('.row') || {}).querySelector ? document.activeElement.closest('.row').querySelector('h2').textContent.slice(0, 30) : '' }; });
+      rapid.pressMs = pressMs; rapid.pics = net.pics - p0; rapid.api = net.api - a0;
+      const m1 = await pm(), d = k => Math.round(((m1[k] || 0) - (m0[k] || 0)) * 1000);
+      rapid.styleMs = d('RecalcStyleDuration'); rapid.layoutMs = d('LayoutDuration'); rapid.scriptMs = d('ScriptDuration'); rapid.taskMs = d('TaskDuration');
+      const lat = await ev(() => window.__lat); rapid.pressToPaintMs = { avg: Math.round(lat.reduce((a, x) => a + x, 0) / (lat.length || 1)), max: Math.round(Math.max(0, ...lat)) };
+    }
+    results[phase] = { allRowsMs: allIn, ...load, net: netLoad, stepsBusyMs: steps, picsAfterSteps, rapid };
     counting = false;
   }
   console.log(JSON.stringify({ W, CPU, ...results, errors: errs.slice(0, 3) }));

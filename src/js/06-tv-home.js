@@ -246,7 +246,7 @@ document.addEventListener('focusin', e => {
   if (!document.body.classList.contains('tv')) return;
   const c = e.target.closest && e.target.closest('button.card');
   if (!c || !c._hero || !c._hero.m || c._hero.m === (tvHeroCtx || {}).m) return;
-  heroPause(12000); clearTimeout(tvHeroT); tvHeroT = setTimeout(() => setTvHero(c._hero), 170);
+  heroPause(12000); clearTimeout(tvHeroT); tvHeroT = setTimeout(() => setTvHero(c._hero), 260);   // the title you stop on (not each one you pass: each change loads a big picture)
 });
 addEventListener('scroll', () => document.body.classList.toggle('scr', scrollY > 30), {passive:true});
 /*@phone*/

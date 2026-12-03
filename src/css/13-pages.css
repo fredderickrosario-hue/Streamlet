@@ -108,3 +108,4 @@ body.tv.rowsfix .tvhero .tbleed{top:12%;bottom:calc(var(--vh,1vh) * 20);opacity:
 body.tv .tvhero::after{bottom:calc(var(--vh,1vh) * -26)}   /* the side shade goes down with the bleed: no edge where the hero ends */
 .tvhero .tbleed canvas{display:block;width:100%;height:100%}
 .tvhero .tprev.off{transition:opacity .3s ease}
+body.tv.rowsfix #rows.rquick .rcur{animation:none}   /* going through the rows fast: they just appear */

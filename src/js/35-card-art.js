@@ -53,7 +53,8 @@ let artIO = null;
 function artWatch(p, meta){
   if (!('IntersectionObserver' in window)) return;
   p._artMeta = meta;
-  if (!artIO) artIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) artGo(e.target); }, {rootMargin:'300px 600px'});
+  /* a card on screen for a moment gets its art: one only flashing past (racing through the rows) doesn't start a lookup and a download */
+  if (!artIO) artIO = new IntersectionObserver(es => { for (const e of es) { const p = e.target; clearTimeout(p._artT); if (e.isIntersecting) p._artT = setTimeout(() => { if (p.isConnected && p.offsetParent !== null) artGo(p); }, 160); } }, {rootMargin:'300px 600px'});
   artIO.observe(p);
 }
 async function artApply(p){
