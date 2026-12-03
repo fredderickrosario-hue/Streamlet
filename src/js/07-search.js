@@ -195,12 +195,13 @@ async function renderHome(query = $('#q').value.trim(), target){
         if (profile && !(view.genre)) { const tk = ++heroTok; setTimeout(() => heroBuild({a, m:hm, type:ht}, tk).catch(() => {}), 900); }   // a moment later: more rows are in to pick from
       }
       if (hideCats) return;
-      for (const m of metas) {
+      const mk = m => {
         const btn = h('button', {class:'card', onclick:()=>openDetail(a, m.type||cat.type, m)}, posterEl(m), h('div', {class:'t'}, m.name), h('div', {class:'s'}, m.releaseInfo || m.year || ''));
         attachHold(btn, {itemId:m.id, type:m.type||cat.type, name:m.name, poster:m.poster, background:m.background, addonId:a.uid, _item:m});
         btn._hero = {a, m, type:m.type||cat.type};
-        strip.append(btn);
-      }
+        return btn;
+      };
+      rowFill(strip, metas, mk);
     }).catch(e => { if (tok!==homeTok) return; loading.textContent = "Couldn't load: " + e.message; loading.style.color='var(--err)'; }));
   }
   const none = query ? 'None of your addons support search.'
@@ -212,6 +213,23 @@ async function renderHome(query = $('#q').value.trim(), target){
   else if (!hideCats) Promise.all(jobs).then(() => { if (tok===homeTok && !shown && !box.querySelector('.spin')) box.append(h('div',{class:'empty'}, query ? 'No results.' : none)); });
 }
 
+/* a row's cards: the first 24 are made at once, the rest 24 at a time as you get near the end of the row (a catalog can
+   hold 100 titles and you usually see 6: making them all, on every row, was most of the work of opening Home) */
+const ROW_FIRST = 24;
+let rowMoreIO = null;
+function rowFill(strip, metas, mk){
+  strip.append(...metas.slice(0, ROW_FIRST).map(mk));
+  if (metas.length <= ROW_FIRST) return;
+  strip._rest = metas.slice(ROW_FIRST); strip._mk = mk;
+  if (!('IntersectionObserver' in window)) { rowMore(strip, Infinity); return; }
+  if (!rowMoreIO) rowMoreIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { rowMoreIO.unobserve(e.target); const s = e.target.parentElement; if (s) rowMore(s); } }, {rootMargin:'0px 1800px'});
+  rowMoreIO.observe(strip.lastElementChild);
+}
+function rowMore(strip, n = ROW_FIRST){
+  const rest = strip._rest; if (!rest || !rest.length) return;
+  strip.append(...rest.splice(0, n).map(strip._mk));
+  if (rest.length && rowMoreIO) rowMoreIO.observe(strip.lastElementChild); else strip._rest = null;
+}
 /* ---------- a category (genre) page: every catalog of the space that offers this genre, merged into one grid.
    More loads as you scroll. Sort: Popular (the catalogs' own order), Newest, Top rated, A to Z. ---------- */
 const G_SORTS = [{k:'pop', label:'Popular'}, {k:'new', label:'Newest'}, {k:'top', label:'Top rated'}, {k:'az', label:'A to Z'}];

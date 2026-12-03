@@ -14,10 +14,10 @@ function artFor(meta){
   if (artBusy.has(id)) return artBusy.get(id);
   const p = (async () => {
     let ref = null;
-    if (/^tt\d+$/.test(id0)) ref = await tmIdOf(id0);
+    if (/^tt\d+$/.test(id0)) ref = await tmIdOf(id0, true);
     else { const m = /^tmdb:(?:(movie|tv|series):)?(\d+)/.exec(id0); if (m) ref = {k:(m[1] ? m[1] : meta.type) === 'movie' ? 'movie' : 'tv', id:m[2]}; }
     if (!ref) { artMem()[id] = {t:Date.now(), v:3}; artSave(); return artMem()[id]; }
-    let r; try { r = await tmLimit(() => tmdbGet(`/${ref.k}/${ref.id}/images?include_image_language=${l2},en,null`, tmKey())); } catch { return null; }
+    let r; try { r = await tmLimit(() => tmdbGet(`/${ref.k}/${ref.id}/images?include_image_language=${l2},en,null`, tmKey()), true); } catch { return null; }
     const rank = x => (x.iso_639_1 === l2 ? 2 : 1) * 100 + (x.vote_average || 0);
     const titled = (r.backdrops || []).filter(b => b.iso_639_1 === l2 || b.iso_639_1 === 'en').sort((a, b) => rank(b) - rank(a))[0];
     const logo = (r.logos || []).filter(b => b.iso_639_1 === l2 || b.iso_639_1 === 'en').sort((a, b) => rank(b) - rank(a))[0];
@@ -37,7 +37,7 @@ const artKnown = meta => { const id = artKey(String(meta.itemId || meta.id || ''
 /* no titled art: the wide picture (or the poster over a blurred copy) with the title written on it */
 function wideFallback(p, meta){
   p.classList.remove('pend', 'art', 'bare'); p.querySelectorAll('img,.wname').forEach(x => x.remove());
-  const bg = meta.background && meta.background !== meta.poster ? meta.background : null;
+  const bg = meta.background && meta.background !== meta.poster ? tmSized(meta.background, 'w780') : null;   // a card: TMDB's 780 picture is plenty
   if (bg) p.prepend(h('img', {src:bg, decoding:'async', alt:'', onerror:e => { e.target.remove(); if (meta.poster) { p.classList.add('fit'); p.prepend(h('img', {class:'wfill', src:meta.poster, alt:''}), h('img', {class:'wfit', src:meta.poster, alt:''})); } }}));
   else if (meta.poster) { p.classList.add('fit'); p.prepend(h('img', {class:'wfill', src:meta.poster, decoding:'async', alt:''}), h('img', {class:'wfit', src:meta.poster, decoding:'async', alt:''})); }
   if (bg) p.append(h('span', {class:'wname'}, meta.name || ''));
@@ -93,7 +93,9 @@ async function homePrep(onProg, cap = 6000){
   const rows = $('#rows'), prog = f => { try { onProg && onProg(f); } catch {} };
   if (!rows || !document.body.classList.contains('tv')) { prog(1); return; }
   const wait = [];
-  for (const r of rows.querySelectorAll('.row, .gstrip')) [...r.querySelectorAll('.card')].forEach((c, k) => {
+  /* only the first three rows: what you see when Home opens. The others get ready as you move towards them (tvRows → prepRow).
+     Getting every card of every row ready meant hundreds of lookups and pictures (100+ MB) while you were trying to move */
+  for (const r of [...rows.querySelectorAll('.row, .gstrip')].filter(x => x.querySelector('.card')).slice(0, 3)) [...r.querySelectorAll('.card')].slice(0, 10).forEach((c, k) => {
     let pr = null;
     const p = c.querySelector('.poster.wide');
     if (p && p.classList.contains('pend')) pr = artGo(p);

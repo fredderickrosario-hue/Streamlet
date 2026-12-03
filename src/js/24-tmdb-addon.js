@@ -182,10 +182,10 @@ TM_FLAVORS.all.desc = 'Made for you: because you watched, your watchlist, recomm
 /* tt id -> the TMDB entry (kept on this device) */
 const tmFindMap = (() => { let m = null; return () => (m = m || lsGet('streamlet.tmfind', {})); })();
 let tmFindT = 0;
-async function tmIdOf(tt){
+async function tmIdOf(tt, low){
   const map = tmFindMap(); if (tt in map) return map[tt];
   let v = null;
-  try { const f = await tmLimit(() => tmdbGet(`/find/${tt}?external_source=imdb_id`, tmKey())); const mv = (f.movie_results || [])[0], tv = (f.tv_results || [])[0]; v = mv ? {k:'movie', id:mv.id} : tv ? {k:'tv', id:tv.id} : null; } catch { return null; }
+  try { const f = await tmLimit(() => tmdbGet(`/find/${tt}?external_source=imdb_id`, tmKey()), low); const mv = (f.movie_results || [])[0], tv = (f.tv_results || [])[0]; v = mv ? {k:'movie', id:mv.id} : tv ? {k:'tv', id:tv.id} : null; } catch { return null; }
   map[tt] = v; clearTimeout(tmFindT); tmFindT = setTimeout(() => lsSet('streamlet.tmfind', map), 1500);
   return v;
 }
@@ -289,11 +289,11 @@ async function tmCurated(c, skip, only){
 }
 const tmKey = () => lsGet('streamlet.tmdb', '');
 /* at most 6 TMDB lookups at a time: a fresh Marvel space looks up a few hundred titles, and TMDB slows down past ~40 a second */
-const tmSlots = {n:0, q:[]};
-function tmLimit(fn){
+const tmSlots = {n:0, q:[], lq:[]};
+function tmLimit(fn, low){
   return new Promise((ok, no) => {
-    const run = () => { tmSlots.n++; fn().then(ok, no).finally(() => { tmSlots.n--; const nx = tmSlots.q.shift(); if (nx) nx(); }); };
-    if (tmSlots.n < 6) run(); else tmSlots.q.push(run);
+    const run = () => { tmSlots.n++; fn().then(ok, no).finally(() => { tmSlots.n--; const nx = tmSlots.q.shift() || (tmSlots.n < 4 && tmSlots.lq.shift()); if (nx) nx(); }); };
+    if (tmSlots.n < (low ? 4 : 8)) run(); else (low ? tmSlots.lq : tmSlots.q).push(run);   // card art (low) never holds up a row: it gets at most 4 of the 8 lines, after the rows' own
   });
 }
 const tmGenres = (fl, type) => fl === 'kids' ? (type === 'movie' ? TM_KID_MG : TM_KID_TG) : Object.keys(type === 'movie' ? TM_MG : TM_TG);

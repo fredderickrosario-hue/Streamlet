@@ -20,7 +20,7 @@ function setTvHero(ctx, instant){
   tvHeroCtx = ctx;
   if (prevFor && prevFor.ctx !== ctx) heroPrevStop();                     // another title: its preview stops
   const m = ctx.m, tbg = box.querySelector('.tbg'), tin = box.querySelector('.tin');
-  const src = m.background || m.poster;
+  const src = tmSized(m.background, 'w1280') || m.poster;                 // TMDB's 1280 picture, not the original (up to 4K, several MB, for a 1920 screen)
   if (src && !(tbg.lastChild && tbg.lastChild.dataset.src === src)) {
     box.style.setProperty('--bgi', `url("${String(src).replace(/"/g, '%22')}")`);   // also the blurred bleed under the hero
     const img = h('img', {alt:'', 'data-src':src}); img.onerror = () => img.remove();
@@ -168,12 +168,19 @@ function heroTick(){
   heroGo(heroIdx + 1);
 }
 /* TMDB accepts the short v3 key (as a parameter) or the long v4 read token (as a bearer header) */
+/* a TMDB picture address at another size (only ever smaller: 'original' or w1280 down to the size asked) */
+const tmSized = (u, size) => { const s = String(u || ''); return /image\.tmdb\.org\/t\/p\/(original|w1280)\//.test(s) && !(size === 'w1280' && /\/w1280\//.test(s)) ? s.replace(/\/t\/p\/(original|w1280)\//, '/t/p/' + size + '/') : s; };
+/* the same question asked again within a minute (several rows looking up the same title at once) is asked once */
+const tmAsked = new Map();
 async function tmdbGet(path, key){
   const ml = metaLang(); if (ml && !/[?&]language=/.test(path)) path += (path.includes('?') ? '&' : '?') + 'language=' + ml;   // Settings > General > Language
   const long = key.length > 60, url = 'https://api.themoviedb.org/3' + path + (long ? '' : (path.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(key));
-  const r = await fetch(url, long ? {headers:{Authorization:'Bearer ' + key}} : undefined);
-  if (!r.ok) throw new Error(r.status === 401 ? 'invalid key' : 'HTTP ' + r.status);
-  return r.json();
+  const hit = tmAsked.get(url);
+  if (hit && Date.now() - hit.t < 60000) return JSON.parse(await hit.p);    // each caller gets its own copy
+  const p = fetch(url, long ? {headers:{Authorization:'Bearer ' + key}} : undefined).then(r => { if (!r.ok) throw new Error(r.status === 401 ? 'invalid key' : 'HTTP ' + r.status); return r.text(); });
+  tmAsked.set(url, {t:Date.now(), p}); p.catch(() => tmAsked.delete(url));
+  if (tmAsked.size > 400) for (const [k, v] of tmAsked) { if (Date.now() - v.t > 60000 || tmAsked.size > 300) tmAsked.delete(k); else break; }
+  return JSON.parse(await p);
 }
 const dayOf = d => { const t = new Date(d); return isNaN(t) ? 0 : t.getTime(); };
 let heroPool = [];

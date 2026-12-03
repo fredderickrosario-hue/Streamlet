@@ -350,7 +350,7 @@ function tvRows(slot, dir){
   const all = tvSlots(), i = all.indexOf(slot), was = rows.querySelector('.rcur');
   rows.querySelectorAll('.rshow,.rcur').forEach(x => x.classList.remove('rshow', 'rcur'));
   slot.classList.add('rshow', 'rcur'); if (i >= 0 && all[i + 1]) all[i + 1].classList.add('rshow');
-  if (i >= 0) [all[i - 1], all[i + 1], all[i + 2], all[i + 3]].forEach(r => prepRow(r));   // the rows around it are ready before they show
+  if (i >= 0) [all[i - 1], all[i + 1], all[i + 2], all[i + 3]].forEach(r => prepRow(r, 12));   // the rows around it are ready before they show (what shows of them: the cards further right come as you move)
   b.classList.add('rowsfix');
   rows.classList.toggle('rgo-u', dir === 'up');
   if (was && was !== slot) { slot.style.animation = 'none'; void slot.offsetWidth; slot.style.animation = ''; }   // replay the short slide-in

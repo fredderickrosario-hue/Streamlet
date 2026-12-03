@@ -2,21 +2,23 @@
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function warmSpace(sp, cap = 8000, onProg){
   if (!sp || !addons.length) return;
-  const oc = cur, jobs = [];
+  const oc = cur, jobs = [], bg = [];                                        // jobs: what the loading screen waits for; bg: carries on behind Home
   cur = sp;
   try {
     let n = 0;
     for (const a of spaceAddons()) for (const cat of (a.manifest.catalogs || [])) {
       if (n >= 18 || catInfo(cat).req.length || cat.streamletTab === 'tabs') continue; n++;
       const url = `${a.base}/catalog/${cat.type}/${enc(cat.id)}.json`;
-      jobs.push(getJSON(url).then(j => { warmC.set(url, {j, t:Date.now()}); (j.metas || []).filter(m => m.background).slice(0, 2).forEach(m => { const i = new Image(); i.src = m.background; }); }).catch(() => {}));
+      (n <= 6 ? jobs : bg).push(getJSON(url).then(j => { warmC.set(url, {j, t:Date.now()}); (j.metas || []).filter(m => m.background).slice(0, 2).forEach(m => { const i = new Image(); i.src = m.background; }); }).catch(() => {}));
     }
     const tmMade = spaceAddons().some(a => a.url === 'tmdb://all/manifest.json');
-    if (profile && !tmMade) { try { for (const s of personalSeeds().seeds.slice(0, 6)) jobs.push(personalRecs(s).catch(() => {})); } catch {} }   // the "Because you watched / liked" rows
-    if (profile) jobs.push(heroFind(sp).catch(() => {}));                         // the hero's own slides: new episodes and returning seasons
+    if (profile && !tmMade) { try { for (const s of personalSeeds().seeds.slice(0, 6)) bg.push(personalRecs(s).catch(() => {})); } catch {} }   // the "Because you watched / liked" rows
+    if (profile) bg.push(heroFind(sp).catch(() => {}));                           // the hero's own slides: new episodes and returning seasons (they join the slideshow when found)
   } finally { cur = oc; }
   if (onProg && jobs.length) { let k = 0; jobs.forEach(j => j.finally(() => { try { onProg(++k / jobs.length); } catch {} })); }
-  await Promise.race([Promise.allSettled(jobs), sleep(cap)]);
+  /* the loading screen waits for the first rows only (what you see first), 5 s at most: the rest fill in behind Home.
+     It waited for every row, the slideshow's new episodes (every show you follow) and the personal rows: 7 s or more */
+  await Promise.race([Promise.allSettled(jobs), sleep(Math.min(cap, 5000))]);
 }
 let loadProg = null;                                                       // the profile animation's own progress bar, while it holds in the middle
 /* a small loading screen, only if it takes more than a blink */
