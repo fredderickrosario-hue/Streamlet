@@ -1,7 +1,7 @@
 /* ---------- TV search page with its own on-screen keyboard (the TV's keyboard is slow) ---------- */
 let sQuery = '', sT = 0;
 const KEYS = 'abcdefghijklmnopqrstuvwxyz1234567890'.split('');
-function sPaint(){ const t = $('#stext'); t.textContent = sQuery; t.classList.toggle('ph', !sQuery); if (!sQuery) t.textContent = 'Search ' + (cur ? cur.name : '') + '…'; }
+function sPaint(){ const dq = $('#dq'); if (dq && dq.value !== sQuery) dq.value = sQuery; const t = $('#stext'); t.textContent = sQuery; t.classList.toggle('ph', !sQuery); if (!sQuery) t.textContent = 'Search ' + (cur ? cur.name : '') + '…'; }
 
 /* recent searches (per profile) */
 const recentKey = () => 'streamlet.recent.' + (profile ? profile.id : 'x');
@@ -98,19 +98,71 @@ function navAvatar(){
 
 /* ---------- TV / remote control ---------- */
 const mqTV = matchMedia('(min-width:1000px) and (orientation:landscape), (min-width:560px) and (max-height:620px) and (orientation:landscape)');
-let remoteMode = FLAVOR === 'tv', forceTV = false;
-const isTVDevice = () => FLAVOR === 'tv' ? true : FLAVOR === 'phone' ? false : forceTV || mqTV.matches || /Tizen|SMART-?TV|Web0S|AFTT|BRAVIA|Android TV|CrKey|GoogleTV/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('tv');
+const mqNoPtr = matchMedia('(pointer:none)');
+let remoteMode = FLAVOR === 'tv', forceTV = false, deskOn = false;
+const tvBox = () => FLAVOR === 'tv' || forceTV || /Tizen|SMART-?TV|Web0S|AFTT|BRAVIA|Android TV|CrKey|GoogleTV/i.test(navigator.userAgent) || new URLSearchParams(location.search).has('tv');
+/* the web app on a computer (or a big touch screen held sideways): the TV's wide layout, but used with a mouse, a trackpad or
+   fingers: a pointer, hover, normal scrolling and a bar across the top (body.desk). A real TV, or a screen with no pointer at all, keeps the TV's */
+const isDesk = () => FLAVOR === 'auto' && !tvBox() && mqTV.matches && !mqNoPtr.matches;
+const isTVDevice = () => FLAVOR === 'tv' ? true : FLAVOR === 'phone' ? false : tvBox() || mqTV.matches;
 function syncTV(){
-  const tv = isTVDevice(), was = document.body.classList.contains('tv'); document.body.classList.toggle('tv', tv);
-  const z = !tv ? 1 : innerWidth >= 1280 ? Math.min(2, innerWidth / 1280) : Math.max(0.62, innerWidth / 1100);
-  document.documentElement.style.zoom = tv ? String(z) : '';
+  const tv = isTVDevice(), desk = tv && isDesk(), b = document.body, was = b.classList.contains('tv'), wasD = deskOn;
+  deskOn = desk; b.classList.toggle('tv', tv); b.classList.toggle('desk', desk); document.documentElement.classList.toggle('desk', desk);
+  const w = innerWidth;
+  /* desk: natural size on a laptop (so the browser's own zoom still works), a bit bigger on a big monitor; the TV: laid out 1280 wide */
+  const z = !tv ? 1 : desk ? (w >= 1700 ? Math.min(1.5, w / 1440) : w < 1240 ? Math.max(0.8, w / 1240) : 1) : w >= 1280 ? Math.min(2, w / 1280) : Math.max(0.62, w / 1100);
+  document.documentElement.style.zoom = tv && z !== 1 ? String(z) : '';
   document.documentElement.style.setProperty('--vh', (innerHeight / z / 100) + 'px');
-  if (tv !== was) { try { if (cur && !$('#home').hidden && !document.body.classList.contains('launch')) renderHome(); } catch {} }
-  if (tv) { remoteMode = true; document.body.classList.add('remote'); }
+  if (tv !== was || desk !== wasD) { try { if (cur && !$('#home').hidden && !b.classList.contains('launch')) renderHome(); } catch {} }
+  if (tv && !desk) { remoteMode = true; b.classList.add('remote'); }
+  else if (desk && !wasD) { remoteMode = false; b.classList.remove('remote'); if (typeof deskHover === 'function') deskHover(); }   // (not in the TV app)
   try { applyUI(); movePill(); } catch {}
-  const v = $('#vid'); if (v && !$('#player').hidden) { v.controls = !tv; $('#pctl').hidden = !tv; }
+  const v = $('#vid'); if (v && !$('#player').hidden) { v.controls = !tv || desk; $('#pctl').hidden = !tv || desk; }
 }
-mqTV.addEventListener('change', syncTV); addEventListener('resize', syncTV); syncTV();
+/*@phone*/
+/* desk: the mouse lights things up the way the remote's focus does. Each focus look (:focus-visible) is copied once as a hover look,
+   placed right after the original so the page's own order still decides between them, and only while the mouse is in use
+   (arrow keys turn on body.remote: the focus shows again, the pointer hides) */
+function deskHover(){
+  if (deskHover.done) return; deskHover.done = true;
+  const W = ':where(.desk:not(.remote))', INT = ':where(button,a[href],summary,select,[tabindex]:not([tabindex="-1"]))';
+  const split = s => { const out = []; let d = 0, st = 0; for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '(') d++; else if (c === ')') d--; else if (c === ',' && !d) { out.push(s.slice(st, i).trim()); st = i + 1; } } out.push(s.slice(st).trim()); return out; };
+  const BODY = /^((?:html\s+)?body(?:\.[\w-]+|#[\w-]+|\[[^\]]*\]|:[\w-]+(?:\([^)]*\))?)*)/;
+  const conv = sel => split(sel).map(p => {
+    if (!/:focus/.test(p) || /:not\([^)]*:focus/.test(p) || /body:not\(\.tv\)|(^|[\s>+~])nav\b|#nav\b/.test(p)) return null;
+    p = p.replace(/(^|[\s>+~])(:focus)/g, '$1' + INT + '$2').replace(/:focus(-visible|-within)?(?![\w-])/g, ':hover');   // a bare :focus-visible: only things you can click
+    const m = BODY.exec(p);
+    return m ? m[1] + W + p.slice(m[1].length) : ':where(body.desk:not(.remote)) ' + p;
+  }).filter(Boolean).join(',');
+  const walk = list => {
+    for (let i = list.cssRules.length - 1; i >= 0; i--) {
+      const r = list.cssRules[i];
+      if (!r.selectorText) { if (r.cssRules) try { walk(r); } catch {} continue; }   // inside @media / @supports
+      if (!r.style || r.selectorText.indexOf(':focus') < 0) continue;
+      const s = conv(r.selectorText); if (!s) continue;
+      try { list.insertRule('@media (hover:hover){' + s + '{' + r.style.cssText + '}}', i + 1); } catch {}   // a finger's tap never leaves one lit
+    }
+  };
+  for (const sh of document.styleSheets) { try { walk(sh); } catch {} }
+}
+{ let mx = null, my = 0;
+  /* the mouse moved (really moved, not the page scrolling under it): mouse mode again, the keyboard's focus goes */
+  addEventListener('mousemove', e => {
+    if (mx === null || !deskOn || !remoteMode) { mx = e.screenX; my = e.screenY; return; }
+    if (Math.abs(e.screenX - mx) + Math.abs(e.screenY - my) < 8) return;
+    mx = e.screenX; my = e.screenY; remoteMode = false; document.body.classList.remove('remote');
+    const a = document.activeElement; if (a && a !== document.body && !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.closest && a.closest('#player'))) a.blur();
+  }, {passive:true});
+  /* a click doesn't leave a button looking focused (on the TV every focus look is the remote's) */
+  let touch = false; addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, {passive:true, capture:true});
+  addEventListener('mousedown', e => {
+    if (!deskOn || remoteMode || touch || e.button !== 0 || !e.target.closest || e.target.closest('input,textarea,select,label,[contenteditable],#player')) return;
+    const t = e.target.closest('button,a[href],summary,[tabindex]:not([tabindex="-1"])');
+    if (t && !t.matches('[draggable=true]')) e.preventDefault();
+  });
+}
+/*@end*/
+mqTV.addEventListener('change', syncTV); mqNoPtr.addEventListener('change', syncTV); addEventListener('resize', syncTV); syncTV();
 { const NP = nativePlayer(); if (NP && FLAVOR === 'auto') NP.device().then(d => { forceTV = !!(d && d.isTV); syncTV(); }).catch(() => {}); }
 /* Samsung TV app shell (tizen/index.html): a key that reached the shell instead of this page is passed in here */
 addEventListener('message', e => {
@@ -339,7 +391,7 @@ function scrollNested(el, edge){
    with the top of the next one showing; rows above it fade out. Returns the page scroll that puts the row in its spot. */
 const TV_SLOT = '.row,.gstrip';
 function tvSlot(el){
-  if (!document.body.classList.contains('tv') || ctxRoot() !== document.body || document.body.classList.contains('pgfix') || document.body.classList.contains('srchpg')) return null;
+  if (!document.body.classList.contains('tv') || deskOn || ctxRoot() !== document.body || document.body.classList.contains('pgfix') || document.body.classList.contains('srchpg')) return null;
   const rows = $('#rows'); if (!rows || !rows.contains(el) || !rows.querySelector('.tvhero')) return null;
   const s = el.closest(TV_SLOT); return s && rows.contains(s) ? s : null;
 }
@@ -406,7 +458,7 @@ function gridFrom(g, T){
 }
 const gridFoc = x => x && (x.matches(FOCUSABLE) ? x : x.querySelector(FOCUSABLE));
 function gridStep(cur, dir, rep){
-  if (!document.body.classList.contains('tv') || !cur || !cur.closest) return false;
+  if (!document.body.classList.contains('tv') || deskOn || !cur || !cur.closest) return false;
   const g = cur.closest(GRID_SEL); if (!g) return false;
   const lines = gridLines(g), item = [...g.children].find(x => x.contains(cur)); if (!item) return false;
   const L = lines.findIndex(l => l.includes(item)); if (L < 0) return false;
@@ -429,6 +481,10 @@ document.addEventListener('focusin', e => {                                  // 
 function epCar(list, item, dir){
   const items = [...list.querySelectorAll(':scope > .ep')], i = items.indexOf(item);
   if (i < 0) return;
+  if (deskOn) {                                                            // desk: a list you scroll, the episode you're on brought to its top once
+    if (list._cur !== item) { list._cur = item; items.forEach(x => x.classList.remove('ehid')); list.scrollTop = item.offsetTop - items[0].offsetTop; }
+    return;
+  }
   if (list._cur && !list.contains(list._cur)) list._cur = null;
   if (list._cur === item) return;
   const had = !!list._cur; list._cur = item;
@@ -438,7 +494,7 @@ function epCar(list, item, dir){
   items.slice(Math.max(0, i - 1), i + 5).forEach(x => prepRow(x, 1));             // the episodes around it: pictures ready before they show
 }
 function epStep(cur, dir, rep){
-  if (!document.body.classList.contains('tv') || !cur || !cur.closest) return false;
+  if (!document.body.classList.contains('tv') || deskOn || !cur || !cur.closest) return false;
   const list = cur.closest('#detail .evlist'), ep = cur.closest('.ep'); if (!list || !ep) return false;
   const items = [...list.querySelectorAll(':scope > .ep')], t = items[items.indexOf(ep) + (dir === 'down' ? 1 : -1)];
   if (!t) return true;                                                    // first / last episode: stay (the way out is Left, to the seasons)
@@ -554,6 +610,15 @@ function playerKey(e, act){
   if (act === 'stop') { e.preventDefault(); popLayer('player'); return true; }
   if (act === 'ff') { e.preventDefault(); playerSeek(30); return true; }
   if (act === 'rw') { e.preventDefault(); playerSeek(-10); return true; }
+  if (deskOn) {                                                            // desk: the usual video keys; the browser's own controls do the rest
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === ' ' || k === 'k') { e.preventDefault(); playerToggle(); return true; }
+    if (k === 'ArrowLeft' || k === 'j') { e.preventDefault(); playerSeek(-10); return true; }
+    if (k === 'ArrowRight' || k === 'l') { e.preventDefault(); playerSeek(10); return true; }
+    if (k === 'm') { e.preventDefault(); v.muted = !v.muted; return true; }
+    if (k === 'f') { e.preventDefault(); try { if (document.fullscreenElement) document.exitFullscreen(); else $('#player').requestFullscreen().catch(() => {}); } catch {} return true; }
+    return false;
+  }
   if (!document.body.classList.contains('tv')) return false;
   if (!barOn) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); playerSeek(-10); return true; }

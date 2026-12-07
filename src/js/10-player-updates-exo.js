@@ -148,7 +148,7 @@ async function playStream(s, title, ctx){
   if (nativePlayer()) { return playNative(s, title, ctx); }
   const v = $('#vid'); $('#player').hidden = false; $('#ptitle').textContent = title || ''; pushLayer('player');
   { const o = $('#iosHelp'); if (o) o.remove(); }
-  const tvp = document.body.classList.contains('tv'); v.controls = !tvp; $('#pctl').hidden = !tvp; showBar();
+  const tvp = document.body.classList.contains('tv') && !deskOn; v.controls = !tvp; $('#pctl').hidden = !tvp; showBar();
   setPanel(false);
   pl = {id:pl.id + 1, ctx, subs:[], loading:false, nSrc:0, cur:null, offset:0, blob:null, stream:{url:s.url, name:s.name, title:s.title}};
   lastSave = 0;

@@ -126,6 +126,7 @@ document.addEventListener('keydown', e => {
   }
   if (okRep && !typing) { e.preventDefault(); return; }                        // OK held down: one press, not a burst of clicks
   if (!typing && !$('#search').hidden && document.body.classList.contains('tv')) {
+    if (deskOn && $('#dq') && (e.key === 'Backspace' || /^[a-z0-9 ]$/i.test(e.key))) { $('#dq').focus(); return; }   // desk: the key goes to the search field
     if (e.key === 'Backspace') { e.preventDefault(); sBack(); return; }
     if (/^[a-z0-9 ]$/i.test(e.key)) { e.preventDefault(); sType(e.key.toLowerCase()); return; }
   }

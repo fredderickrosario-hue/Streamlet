@@ -51,16 +51,17 @@ function setTvHero(ctx, instant){
     logo,
     h('div', {class:'tmeta'}, m.imdbRating ? h('span', {class:'timdb'}, '★ ' + m.imdbRating) : null, ...bits.map(x => h('span', null, String(x)))),
     m.description ? h('p', {class:'tdesc'}, m.description) : null,
-    h('div', {class:'tbtns'}, infoBtn(ctx)));
+    h('div', {class:'tbtns'}, deskOn ? h('button', {class:'hb p tplay', type:'button', 'data-k':'play', onclick:() => { heroPrevStop(); quickPlay(ctx.a, ctx.type, m); }}, ctx.play || '▶  Play') : null, infoBtn(ctx)));   // desk: Play too (the TV keeps one button)
   /* where you are in the slideshow: dots at the bottom middle (only while the slideshow is what's shown) */
   const dots = box.querySelector('.tdots'), at = heroSlides.indexOf(ctx);
   if (dots) dots.replaceChildren(...(heroSlides.length > 1 && at >= 0 ? heroSlides.map((x, i) => h('i', {class:i === at ? 'on' : '', onclick:() => { heroPause(15000); heroGo(i); }}, h('b'))) : []));
   if (fk) { const b2 = tin.querySelector(`[data-k="${fk}"]`); if (b2) b2.focus({preventScroll:true}); }
+  if (deskOn && !remoteMode && box.matches(':hover') && !(prevFor && prevFor.ctx === ctx)) heroPrevArm(ctx);   // desk: the mouse is resting on the picture: this one's trailer
 }
 /* the hero's one button. On the TV, Left / Right on it move through the slideshow, and resting on it 3 s plays the trailer */
 const INFO_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 10.8v6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.4" fill="currentColor"/></svg>';
 function infoBtn(ctx){
-  const b = h('button', {class:'hb p tinfo', type:'button', 'data-k':'info', onclick:() => { heroPrevStop(); openDetail(ctx.a, ctx.type, ctx.m); }});
+  const b = h('button', {class:'hb tinfo' + (deskOn ? '' : ' p'), type:'button', 'data-k':'info', onclick:() => { heroPrevStop(); openDetail(ctx.a, ctx.type, ctx.m); }});
   b.innerHTML = INFO_SVG; b.append(h('span', null, 'More info'));
   b.addEventListener('focus', () => {
     if (heroSlides.length && !heroSlides.includes(tvHeroCtx)) { heroGo(heroIdx); return; }   // back up from the rows: the slideshow again
@@ -70,7 +71,7 @@ function infoBtn(ctx){
   return b;
 }
 window.addEventListener('keydown', e => {
-  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !document.body.classList.contains('tv')) return;
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !document.body.classList.contains('tv') || deskOn) return;   // desk: Left / Right go between Play and More info
   const b = document.activeElement;
   if (!b || !b.closest || !b.closest('#rows .tvhero .tbtns') || heroSlides.length < 2 || !heroSlides.includes(tvHeroCtx)) return;
   if (e.key === 'ArrowLeft' && heroIdx === 0) return;                    // on the first one, Left opens the menu as anywhere else

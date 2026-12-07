@@ -1,0 +1,98 @@
+/*@phone*/
+/* ---- desk: the web app on a computer (body.desk, set in 12-tv-search-remote.js). The TV's wide layout, used with a mouse:
+   a pointer, hover looks (copied from the focus looks), normal scrolling, and the side menu turned into a bar across the top.
+   Never in the TV app (the markers drop it there) nor the phone layout (no body.tv) ---- */
+html.desk,body.tv.desk{cursor:default}
+body.tv.desk.remote{cursor:none}
+body.tv.desk{--tvl:20px;--dg:48px;--barh:68px}
+body.tv.desk main{padding-left:20px;padding-top:calc(var(--barh) + 8px)}
+body.tv.desk.onhome main,body.tv.desk.launch main{padding-top:0}
+body.tv.desk.launch main{padding-left:0}
+body.tv.desk.pgfix:not(.launch) main{padding:calc(var(--barh) + 8px) 0 0 var(--dg)}
+body.tv.desk header{padding-left:var(--dg)}
+
+/* the top bar */
+body.tv.desk nav,body.tv.desk nav:focus-within{top:0 !important;bottom:auto !important;left:0 !important;right:0 !important;width:auto;height:var(--barh);max-height:none;flex-direction:row;align-items:center;justify-content:flex-start;gap:2px;padding:0 32px 0 var(--dg);overflow:visible;z-index:21;background:linear-gradient(to bottom,rgba(8,8,14,.78) 0,rgba(8,8,14,.4) 62%,rgba(8,8,14,0)) !important;transition:background .25s}
+body.tv.desk.scr nav,body.tv.desk:not(.onhome) nav,body.tv.desk.inlayer nav{background:rgba(11,11,17,.9) !important;backdrop-filter:blur(16px) saturate(1.2) !important;-webkit-backdrop-filter:blur(16px) saturate(1.2) !important;box-shadow:0 1px 0 rgba(255,255,255,.06) !important}
+body.tv.desk .navbrand,body.tv.desk nav:focus-within .navbrand{position:static;order:0;margin:0 26px 0 0;opacity:1;pointer-events:auto;cursor:pointer}
+body.tv.desk .navbrand img{width:30px;height:30px}
+body.tv.desk .navbrand span,body.tv.desk nav:focus-within .navbrand span{display:block;font-size:20px}
+body.tv.desk nav button,body.tv.desk nav:focus-within button{order:5;width:auto;height:40px;flex:0 0 auto;padding:0 13px;gap:0;justify-content:center;border-radius:10px;color:rgba(255,255,255,.7);font-size:15px;font-weight:650;transition:color .15s,background .15s}
+body.tv.desk nav button > span:not(.navav),body.tv.desk nav:focus-within button > span:not(.navav){display:block;position:static;transform:none;background:none;border:0;box-shadow:none;padding:0;font-size:15px;font-weight:650;color:inherit;white-space:nowrap;pointer-events:none}
+body.tv.desk nav :is(#tabHome,#nvMovies,#nvShows,#nvNew,#tabWatch) > svg{display:none}
+body.tv.desk #tabHome{order:1}
+body.tv.desk #nvMovies{order:2}
+body.tv.desk #nvShows{order:3}
+body.tv.desk #nvNew{order:4}
+body.tv.desk #tabWatch{order:5}
+body.tv.desk nav :is(#nvSearch,#nvSpace,#tabMe){order:6;width:44px;padding:0}
+body.tv.desk #nvSearch{margin-left:auto}
+body.tv.desk #tabMe{order:7;margin-left:6px}
+body.tv.desk nav :is(#nvSearch,#nvSpace,#tabMe) > span:not(.navav){display:none !important}
+body.tv.desk nav button > svg{width:23px;height:23px;filter:none}
+body.tv.desk nav .navav,body.tv.desk nav .navav .av{width:32px !important;height:32px !important}
+body.tv.desk nav button.on{color:#fff;background:none}
+body.tv.desk nav button.on::after{content:"";position:absolute;left:13px;right:13px;bottom:2px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--acc),var(--acc2,var(--acc)))}
+body.tv.desk nav :is(#nvSearch,#nvSpace,#tabMe).on::after{left:10px;right:10px}
+body.tv.desk:not(.remote) nav button:hover{color:#fff;background:rgba(255,255,255,.09)}
+body.tv.desk nav button:focus-visible{outline:2px solid #fff;outline-offset:-2px;background:rgba(255,255,255,.12)}
+body.tv.desk nav button.upd::after{top:6px;left:auto;right:6px;bottom:auto;height:9px;width:9px}
+
+/* the bar stays over title pages (z 20); editors and pop-ups stay over the bar */
+body.tv.desk :is(#profEd,#addonEd,#nfImp){z-index:22}
+
+/* Home: the big picture runs edge to edge under the bar, rows start at the same line as its text */
+body.tv.desk .tvhero{margin-left:-20px}
+body.tv.desk .tvhero .tin{left:var(--dg);width:min(42%,560px)}
+body.tv.desk #rows .strip,body.tv.desk #rows .gstrip{margin-left:-20px;padding-left:var(--dg);padding-right:var(--dg);scroll-padding-left:var(--dg)}
+body.tv.desk .tvhero .tbtns{display:flex;gap:12px;align-items:center}
+body.tv.desk .tvhero .hb{display:inline-flex;align-items:center;gap:9px;padding:11px 26px;font-size:16px;border-radius:12px !important}
+body.tv.desk .tvhero .hb.tinfo:not(.p){background:rgba(255,255,255,.17) !important;color:#fff !important;box-shadow:none !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+body.tv.desk:not(.remote) .tvhero .hb.tinfo:not(.p):hover{background:rgba(255,255,255,.26) !important}
+body.tv.desk .tvhero .tdesc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:520px}
+
+/* the slideshow's arrows, at the picture's edges while the mouse is over it (no round backing) */
+body.tv.desk .tvhero .hnav{position:absolute;top:34%;z-index:4;width:64px;height:120px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#fff;opacity:0;cursor:pointer;transition:opacity .2s,transform .15s;filter:drop-shadow(0 2px 8px rgba(0,0,0,.7))}
+body.tv.desk .tvhero .hnav svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+body.tv.desk .tvhero .hnav.l{left:8px}
+body.tv.desk .tvhero .hnav.r{right:8px}
+body.tv.desk:not(.remote) .tvhero:hover .hnav{opacity:.72}
+body.tv.desk:not(.remote) .tvhero .hnav:hover{opacity:1;transform:scale(1.12)}
+body.tv.desk .tvhero.vid .hnav{opacity:0 !important;pointer-events:none}
+
+/* rows: arrows at both ends while the mouse is over a row; a click slides it most of a screen */
+body.tv.desk .sarrhost{position:relative}
+body.tv.desk .sarr{position:absolute;z-index:3;width:var(--dg);border:0;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;opacity:0;pointer-events:none;cursor:pointer;transition:opacity .18s}
+body.tv.desk .sarr.l{left:-20px;background:linear-gradient(to right,rgba(10,10,16,.82),rgba(10,10,16,0))}
+body.tv.desk .sarr.r{right:0;background:linear-gradient(to left,rgba(10,10,16,.82),rgba(10,10,16,0))}
+body.tv.desk .sarr svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s;filter:drop-shadow(0 1px 4px rgba(0,0,0,.8))}
+body.tv.desk:not(.remote) .sarrhost:hover > .sarr:not(.no){opacity:1;pointer-events:auto}
+body.tv.desk .sarr:hover svg{transform:scale(1.25)}
+/* title pages: the TV's two halves, with the bar over them; a Back button under the bar; the arrow at the bottom is clickable */
+body.tv.desk :is(#detail,#episode) .dleft{padding-left:var(--dg)}
+body.tv.desk :is(#detail,#episode) .dp2{padding-left:var(--dg);padding-top:calc(var(--barh) + 92px)}
+body.tv.desk #detail .evlist{overflow-y:auto}
+body.tv.desk .dbody{padding-left:var(--dg)}
+body.tv.desk .dtop{top:var(--barh);padding:14px 32px 0 calc(var(--dg) - 12px)}
+body.tv.desk :is(#detail,#episode) .dtop>.ibtn:first-child{display:inline-flex;width:auto;height:40px;padding:0 14px 0 8px;gap:4px;border-radius:10px;background:none !important;border:0;box-shadow:none !important;color:#fff;font-size:15px;font-weight:650;filter:drop-shadow(0 1px 6px rgba(0,0,0,.8))}
+body.tv.desk :is(#detail,#episode) .dtop>.ibtn:first-child::after{content:attr(aria-label)}
+body.tv.desk:not(.remote) :is(#detail,#episode) .dtop>.ibtn:first-child:hover{background:rgba(255,255,255,.1) !important}
+body.tv.desk :is(#detail,#episode) .dtop.scrolled{padding-bottom:22px}
+body.tv.desk :is(#detail,#episode) .dhint{cursor:pointer;width:56px;height:40px;margin-left:-28px;display:flex;align-items:center;justify-content:center}
+
+/* an actor's page, a movie series, "pick what you like": one page you scroll, starting under the bar and the Back button */
+body.tv.desk #detail.xpg{overflow-y:auto;overscroll-behavior:contain}
+body.tv.desk #detail.xpg .xhero{padding-top:calc(var(--barh) + 64px)}
+body.tv.desk #detail.xpg .dtop{padding-bottom:16px;background:linear-gradient(to bottom,rgba(11,11,17,.94) 0,rgba(11,11,17,.8) 65%,rgba(11,11,17,0))}
+
+/* search: a real field, no on-screen keyboard */
+body.tv.desk #search .kgrid,body.tv.desk #search #stext,body.tv.desk #search .scaret{display:none}
+body.tv.desk #search .sbox{height:48px;padding:0 6px 0 16px;cursor:text}
+body.tv.desk #search .sbox:focus-within{border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+body.tv.desk #dq{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:#fff;font:inherit;font-size:17px;font-weight:600}
+body.tv.desk #dq::placeholder{color:var(--mut);font-weight:500}
+body.tv.desk #search .skb{flex-basis:320px}
+body.tv.desk:not(.remote) nav button:hover{outline:none}
+
+@media (hover:none){body.tv.desk .sarr,body.tv.desk .tvhero .hnav{display:none}}
+/*@end*/

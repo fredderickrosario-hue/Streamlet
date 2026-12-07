@@ -82,7 +82,7 @@ function tvBackStep(){
   if (!inNav) {
     if (!$('#home').hidden && view.genre) { view = {tab:view.tab, genre:''}; renderHome(); repush(); return true; }
     if (!$('#search').hidden && sQuery) { sQuery = ''; sPaint(); sRun(); repush(); return true; }
-    if (focusNav()) { repush(); return true; }
+    if (!deskOn && focusNav()) { repush(); return true; }                 // desk: no side menu to step back to
     return false;
   }
   return false;                                                             // side menu -> close-app prompt
@@ -159,11 +159,11 @@ $('#tabHome').onclick = () => { if (isTVui()) tvTab('home'); else showTab('home'
 $('#nvMovies').onclick = () => tvTab('movie'); $('#nvShows').onclick = () => tvTab('series'); $('#nvNew').onclick = () => tvTab('new');
 $('#nvSpace').onclick = () => spaceSwitch();
 $('#setAddons').onclick = () => showTab('addons');
-$('#nvSearch').onclick = () => { if (!cur) return showLauncher(); if (isTVui()) { showTab('search'); setTimeout(() => { const k = $('.kkey'); if (k) k.focus({preventScroll:true}); }, 60); return; } if (srchOn || $('#q').value.trim()) { closeSearch(); return; } if ($('#home').hidden) showTab('home'); srchOn = true; renderTabs(); $('#q').focus(); };
+$('#nvSearch').onclick = () => { if (!cur) return showLauncher(); if (isTVui()) { showTab('search'); setTimeout(() => { const k = deskOn ? deskSearchBox() : $('.kkey'); if (k) k.focus({preventScroll:true}); }, 60); return; } if (srchOn || $('#q').value.trim()) { closeSearch(); return; } if ($('#home').hidden) showTab('home'); srchOn = true; renderTabs(); $('#q').focus(); };
 $('#nav').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('button')) e.target.closest('button').classList.add('prs'); });
 $('#nav').addEventListener('keyup', e => { const b = e.target.closest && e.target.closest('button'); if (b) b.classList.remove('prs'); });
 $('#nav').addEventListener('click', e => {
-  if (!isTVui() || !e.target.closest('button')) return;
+  if (!isTVui() || (deskOn && !remoteMode) || !e.target.closest('button')) return;   // a mouse click on the top bar (desk) leaves the focus alone
   const settle = () => {
     const a = document.activeElement; if (!a || !a.closest || !a.closest('#nav')) return;
     const content = focusables(document.body).filter(x => !x.closest('#nav'));
