@@ -381,3 +381,7 @@ Your addons, spaces and profiles as they were. The newest is first: ||| Vos addo
 Setup restored ||| Configuration restaurée ||| Configuración restaurada
 This device ||| Cet appareil ||| Este dispositivo
 Your account ||| Votre compte ||| Tu cuenta
+Phone ||| Téléphone ||| Teléfono
+Play anyway ||| Lire quand même ||| Reproducir de todos modos
+Real-Debrid is in use somewhere else ||| Real-Debrid est utilisé ailleurs ||| Real-Debrid se está usando en otro lugar
+Real-Debrid allows one place at a time. Playing here too can get your account a strike. ||| Real-Debrid n’accepte qu’un seul endroit à la fois. Lire ici aussi peut valoir un avertissement à votre compte. ||| Real-Debrid solo permite un lugar a la vez. Reproducir aquí también puede costarle una advertencia a tu cuenta.

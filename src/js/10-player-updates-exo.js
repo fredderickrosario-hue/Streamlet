@@ -145,6 +145,7 @@ async function playStream(s, title, ctx){
   if (s.externalUrl) { if (/^https?:/i.test(s.externalUrl)) window.open(s.externalUrl,'_blank','noopener'); else { try { location.href = s.externalUrl; } catch { toast('Could not open the app.'); } } return; }
   if (s.ytId) { window.open('https://www.youtube.com/watch?v='+enc(s.ytId),'_blank','noopener'); return; }
   if (!s.url) { toast(s.infoHash ? "This is a torrent. Turn on Real-Debrid in Settings > TMDB & addons > Torrentio to play it." : 'This stream type is not supported.'); return; }
+  if (!(await rdGate(s))) return;                                         // Real-Debrid busy in another home: asks first
   if (nativePlayer()) { return playNative(s, title, ctx); }
   const v = $('#vid'); $('#player').hidden = false; $('#ptitle').textContent = title || ''; pushLayer('player');
   { const o = $('#iosHelp'); if (o) o.remove(); }
@@ -343,6 +344,7 @@ async function playNative(s, title, ctx, built){
   let prepAsked = false;
   const handle = await N.addListener('progress', e => {
     recordProgress(ctx, stream, e.position / 1000, e.duration / 1000);
+    if (rdStream(stream)) liveBeat(title);                                  // tells the account's other homes Real-Debrid is in use
     if (!prepAsked && ctx && ctx.next && e.duration > 0 && (e.duration - e.position < 300000 || e.position / e.duration > .85)) { prepAsked = true; prepNext(ctx, s); }   // the last minutes: the next episode gets ready
   });
   try {
@@ -373,7 +375,7 @@ async function playNative(s, title, ctx, built){
       else if (r && r.pick && ctx && ctx.eps) queueMicrotask(() => playEpisodeOf(ctx, r.pick.season, r.pick.episode, used));
     }
   } catch (e) { toast("Couldn't start the native player: " + ((e && e.message) || e)); if (ctx && ctx.fromNext && N.closePlayer) N.closePlayer().catch(() => {}); }
-  finally { try { handle.remove(); } catch {} if (!$('#home').hidden) renderCW(); }
+  finally { try { handle.remove(); } catch {} liveEnd(); if (!$('#home').hidden) renderCW(); }
 }
 /* plays the next episode by itself: same kind of source as before when one exists */
 async function autoPlayNext(ctx, prev){

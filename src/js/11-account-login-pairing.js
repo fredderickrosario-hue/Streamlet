@@ -9,6 +9,7 @@ const FB_CONFIG = {
 };
 const FB_VER = '10.14.1';
 let syncErr = '';
+let liveMap = {};                                                         // the account's devices playing from Real-Debrid (38-rd-guard.js)
 let FB = null, auth = null, db = null, user = null, syncState = 'local', lastSync = 0, syncT = null, firstAuth = true, listening = false, booted = false;
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const ek = k => encodeURIComponent(k).replace(/\./g, '%2E');
@@ -300,7 +301,13 @@ function startListeners(){
     if (await mergeFamily(snap.data())) refreshUI();
   });
   onSnapshot(collection(db, ...base, 'sync'), snap => {
-    if (snap.metadata.hasPendingWrites) return;
+    let blobs = false;
+    for (const c of snap.docChanges()) {                                   // who's playing from Real-Debrid right now (38-rd-guard.js)
+      const id = c.doc.id;
+      if (id.startsWith('live_')) { if (c.type === 'removed') delete liveMap[id]; else liveMap[id] = c.doc.data(); }
+      else if (id.startsWith('b__')) blobs = true;
+    }
+    if (snap.metadata.hasPendingWrites || !blobs) return;
     if (mergeBlobs(snap.docs.filter(d => d.id.startsWith('b__')))) refreshUI();
   });
   onSnapshot(collection(db, ...base, 'profiles'), snap => {
