@@ -344,3 +344,4 @@ Looking for shows you might like… ||| Recherche de séries qui pourraient vous
 Looking for titles you might like… ||| Recherche de titres qui pourraient vous plaire… ||| Buscando títulos que te podrían gustar…
 Computer ||| Ordinateur ||| Computadora
 Don't play ||| Ne pas lire ||| No reproducir
+as~ ||| dans le rôle de~ ||| como~

@@ -362,7 +362,7 @@ function castCard(c, meta, type){
   const ph = h('div', {class:'poster ccp'}, h('span', {class:'cini'}, initials(c.name)));
   if (c.pic) ph.prepend(h('img', {src:c.pic, alt:'', loading:'lazy', decoding:'async', onerror:e => e.target.remove()}));
   return h('button', {class:'card ccard', type:'button', onclick:() => openPerson({name:c.name, id:c.pid, meta, type})},
-    ph, h('span', {class:'t'}, c.name), c.role ? h('span', {class:'s'}, c.role) : null);
+    ph, h('span', {class:'t'}, c.name), c.role ? h('span', {class:'s'}, 'as ' + c.role) : null);
 }
 /* the names the addon gave first, then TMDB's cast with photos and parts once it's in (focus stays on the same card) */
 function fillCast(box, names, meta, type){
@@ -499,6 +499,7 @@ async function openDetail(addon, type, item, opts = {}){
       meta.description ? h('p', {class:'ddesc'}, meta.description) : null,
       h('button', {class:'dmorebtn', type:'button', onclick:e => { const on = d.classList.toggle('dmore'); e.currentTarget.textContent = on ? 'Less details' : 'More details'; }}, d.classList.contains('dmore') ? 'Less details' : 'More details'),
       ph(genres.length ? h('div', {class:'dgen'}, genres.map(g => h('button', {class:'pillx', type:'button', onclick:() => searchFor(g)}, g))) : null),   // phone: shown by More details, right under the description
+      ph(castSection(meta, type)), ph(chipsSection('Director', listOf(meta, 'director', 'director'), meta, type)), ph(chipsSection('Writer', listOf(meta, 'writer', 'writer'), meta, type)),   // phone: the cast (cards: photo, name, part) and crew under More details
       acts, collBtn(meta, type), infoPanel(meta, genres), hintEl()));
     const tvRows = (title, els) => tvRowsFor(addon, type, meta, title, els, type === 'series' && withStreams ? {after:[eoSection(meta, reloadMeta)]} : {});
     if (withStreams && sorted.length) {                                    // ---- series: seasons + episodes
@@ -530,9 +531,9 @@ async function openDetail(addon, type, item, opts = {}){
         sbtn = h('button', {class:'sbtn', type:'button', 'aria-label':'Choose a season', onclick:() => { if (seasons.length > 1) seasonPick(seasons, curSeason, sn => sorted.filter(v => (v.season ?? 1) === sn).length, sn => { curSeason = sn; draw(); }); }});
         draw();
         const rows = tvRows('Episodes', [h('div', {class:'sbar'}, sbtn, hdActs), list]);
-        const inn = rows.querySelector('.dp2in'), tab = d.dataset.tab || 'eps';
+        const inn = rows.querySelector('.dp2in'), tab = d.dataset.tab === 'sim' ? 'sim' : 'eps';
         const tb = (k, t) => h('button', {class:'dtab' + (tab === k ? ' on' : ''), type:'button', 'data-k':k, onclick:() => { d.dataset.tab = k; inn.dataset.tab = k; tabs.querySelectorAll('.dtab').forEach(b => b.classList.toggle('on', b.dataset.k === k)); }}, t);
-        const tabs = h('div', {class:'dtabs'}, tb('eps', 'Episodes'), rows.querySelector('.dpeople') ? tb('cast', 'Cast') : null, rows.querySelector('.dsimr') ? tb('sim', 'More like this') : null);
+        const tabs = h('div', {class:'dtabs'}, tb('eps', 'Episodes'), rows.querySelector('.dsimr') ? tb('sim', 'More like this') : null);   // (the cast is under More details)
         inn.dataset.tab = tab; inn.classList.add('dtabbed'); inn.prepend(tabs);
         body.append(rows);
       } else {                                                            // TV: seasons in a column on the left, the episodes in a list beside them, under Episodes / Details / More like this tabs

@@ -88,6 +88,12 @@ body:not(.tv) #detail.dmore .dgen{display:flex;flex-wrap:wrap;gap:8px;margin:12p
 body:not(.tv) #detail.dmore .dphone{margin:14px 0 0}
 body:not(.tv) #detail.dmore .dacts2{margin-top:18px}
 body:not(.tv) #detail.dmore .dphone .cchips{display:flex;flex-wrap:wrap;gap:8px}
+/* the cast under More details: a row of cards (photo, name, "as" the part) that scrolls sideways, edge to edge */
+body:not(.tv) #detail.dmore .dphone .ccast{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px;scroll-padding-left:16px}
+body:not(.tv) #detail.dmore .dphone .ccast::-webkit-scrollbar{display:none}
+body:not(.tv) .ccard > .t{display:block}
+body:not(.tv) .ccard > .s{display:-webkit-box;font-size:12px}
+body:not(.tv) .ccard > .t{font-size:13.5px;line-height:1.25;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body:not(.tv) #detail.dmore .dphone h4{margin:0 0 8px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#9ea2b3}
 /* ---- phone shows: Episodes / More like this tabs ---- */
 .dtabs{display:none}
@@ -96,7 +102,8 @@ body:not(.tv) #detail .dtab{flex:0 0 auto;white-space:nowrap;position:relative;p
 body:not(.tv) #detail .dtab.on{color:#fff}
 body:not(.tv) #detail .dtab.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--acc)}
 body:not(.tv) #detail .dtabbed .drt{display:none}
-body:not(.tv) #detail .dtabbed[data-tab="eps"] > :is(.dsimr,.dpeople), body:not(.tv) #detail .dtabbed[data-tab="sim"] > .drow:not(.dsimr), body:not(.tv) #detail .dtabbed[data-tab="cast"] > .drow:not(.dpeople){display:none}
+body:not(.tv) #detail .dtabbed[data-tab="eps"] > .dsimr, body:not(.tv) #detail .dtabbed[data-tab="sim"] > .drow:not(.dsimr){display:none}
+body:not(.tv) #detail .dp2 .dpeople{display:none}
 /* season drop-down and Mark watched on one line */
 body:not(.tv) #detail .sbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
 body:not(.tv) #detail .sbar .drtacts{display:flex}
