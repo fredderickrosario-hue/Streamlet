@@ -28,11 +28,6 @@
             android:screenOrientation="${orient}"
             android:exported="true">
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
             <intent-filter>                                       <!-- Continue watching tiles on the TV home screen: streamlet://resume?i=…&p=… -->
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -40,6 +35,19 @@
                 <data android:scheme="streamlet" android:host="resume" />
             </intent-filter>
 
+        </activity>
+
+        <!-- the app icon: brings a running Streamlet back as it was (a playing video stays open), else opens MainActivity -->
+        <activity
+            android:name=".LaunchActivity"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:screenOrientation="${orient}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
         </activity>
 
         <activity
