@@ -64,7 +64,7 @@ async function dlOne(job, q){
     (async () => {                                                       // subtitles and poster, while the video downloads
       const subs = [];
       try {
-        const all = await withTimeout(collectSubs({type:job.type, id:job.id, ...job.base}), 8000), pref = effSub() !== 'off' ? effSub() : null, pick = [];
+        const all = subRank(await withTimeout(collectSubs({type:job.type, id:job.id, ...job.base}), 8000), st), pref = effSub() !== 'off' ? effSub() : null, pick = [];
         for (const want of [pref, 'eng', 'fre'].filter(Boolean)) { const s2 = all.filter(x => sameLang(x.lang, want) && !pick.includes(x)).slice(0, want === pref ? 2 : 1); pick.push(...s2); }
         for (const [i, x] of pick.slice(0, 4).entries()) {
           const sx = (/\.(vtt|ass|ssa)(?:$|\?)/i.exec(x.url) || [, 'srt'])[1].toLowerCase();

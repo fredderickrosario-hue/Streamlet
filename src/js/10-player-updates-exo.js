@@ -41,6 +41,31 @@ async function applySub(entry, keep){
   } catch(e) { toast("Couldn't load that subtitle: " + e.message); pl.cur = null; renderPanel(); }
 }
 
+/* subtitles that fit the video first. OpenSubtitles says which release each one was timed on: the same release group fits best,
+   then the same kind of source (a WEB subtitle on a WEB video; TV broadcasts are cut differently), then the right speed
+   (one timed at 25 fps drifts further and further off on a 23.976 video). Ties keep OpenSubtitles' own order */
+const SUB_SRC = [['WEB', /\bweb(?:[-. ]?(?:dl|rip|hd))?\b|\b(?:amzn|nf|dsnp|hulu|hmax|atvp|pcok|pmtp|crav)\b/i], ['BluRay', /blu-?ray|\bbd(?:rip|remux)?\b|\bbrrip\b|remux/i], ['TV', /\b(?:hdtv|pdtv|dsr|tvrip|satrip|dvb)\b/i], ['DVD', /dvd/i]];
+const subSrc = t => { t = String(t || '').replace(/[._]/g, ' '); for (const [k, r] of SUB_SRC) if (r.test(t)) return k; return ''; };
+const relGroup = t => { const m = /-([a-z0-9]{2,20})(?:\[[^\]]*\])?$/i.exec(String(t || '').replace(/\.(?:mkv|mp4|avi|m4v|srt|sub|ass|ssa|vtt)$/i, '').trim()); return m ? m[1].toLowerCase() : ''; };
+const vidFile = s => { const bh = (s && s.behaviorHints) || {}; return String(bh.filename || String((s && (s.title || s.description)) || '').split('\n')[0] || ''); };
+function subFit(x, file){
+  if (x.own) return 60;                                                    // came with the video itself
+  const sf = String(x.file || ''), ss = subSrc((x.releaseFormat || '') + ' ' + sf), sg = String(x.releaseGroup || '').toLowerCase().split('-').pop() || relGroup(sf);
+  x._src = ss;
+  if (!file) return 0;
+  const vs = subSrc(file), vg = relGroup(file), fps = +x.fpsMilli || 0;
+  let n = x.m === 'h' ? 100 : 0;                                           // matched to this exact file
+  if (vg && sg && vg === sg) n += 40;
+  if (vs && ss) n += vs === ss ? 25 : (vs === 'WEB' && ss === 'BluRay') || (vs === 'BluRay' && ss === 'WEB') ? 10 : vs === 'DVD' || ss === 'DVD' ? -10 : 0;
+  if (fps && vs !== 'DVD') n += Math.abs(fps - 23976) < 30 || Math.abs(fps - 24000) < 30 ? 5 : Math.abs(fps - 25000) < 30 ? -30 : 0;
+  if (/\b(?:hi|sdh)\b/i.test((x.releaseOther || '') + ' ' + sf.replace(/[._]/g, ' '))) n -= 1;   // without [door slams] first, all else equal
+  return n;
+}
+function subRank(list, s){
+  const file = vidFile(s);
+  list.forEach((x, i) => { x._i = i; x._f = subFit(x, file); });
+  return list.sort((a, b) => b._f - a._f || a._i - b._i);
+}
 async function loadSubs(){
   const ctx = pl.ctx, myId = pl.id; if (!ctx) return;
   const cands = ctx.sid ? [ctx.sid, ctx.id] : [ctx.id, ...(ctx.alt || [])];   // sid: the IMDb episode (TMDB numbering can differ)
@@ -54,7 +79,7 @@ async function loadSubs(){
     } catch {}
   }));
   if (pl.id !== myId) return;
-  pl.loading = false;
+  pl.loading = false; subRank(pl.subs, pl.stream);
   if (effSub() !== 'off') { const m = pl.subs.find(x => sameLang(x.lang, effSub())); if (m) { await applySub(m); return; } }
   renderPanel();
 }
@@ -88,7 +113,7 @@ function renderPanel(){
     else if (!pl.subs.length) subUI.push(h('p', {class:'spin', style:'padding:4px 0'}, 'No subtitles found for this title.'));
     for (const n of names) subUI.push(h('details', {open: n===pref ? '' : null},
       h('summary', null, `${n} `, h('small', {style:'color:var(--mut)'}, `(${byLang[n].length})`)),
-      byLang[n].slice(0, 15).map((x,i) => h('button', {class:'opt'+(pl.cur === x ? ' on' : ''), onclick:() => applySub(x)}, `${n} ${i+1}`, h('small', null, x.addon)))));
+      byLang[n].slice(0, 15).map((x,i) => h('button', {class:'opt'+(pl.cur === x ? ' on' : ''), onclick:() => applySub(x)}, `${n} ${i+1}` + (x._src ? ' · ' + x._src : ''), h('small', null, x.addon)))));
     if (pl.cur) subUI.push(h('div', {class:'sync'}, h('span', {style:'color:var(--mut)'}, 'Sync'),
       h('button', {class:'btn ghost sm', onclick:() => { pl.offset -= .5; applySub(pl.cur, true); }}, '−0.5s'),
       h('b', null, (pl.offset > 0 ? '+' : '') + pl.offset.toFixed(1) + 's'),
@@ -156,7 +181,7 @@ async function playStream(s, title, ctx){
   const saved = ctx && histGet().find(x => x.k === `${ctx.type}|${ctx.id}`);
   if (saved && !saved.upnext && saved.pos > 20 && uiGet().resume !== false) v.addEventListener('loadedmetadata', () => { if (!v.duration || saved.pos < v.duration - 30) { v.currentTime = saved.pos; toast('Resumed at ' + fmtTime(saved.pos)); } }, {once:true});
   v.querySelectorAll('track').forEach(t => t.remove());
-  for (const sub of (s.subtitles || [])) pl.subs.push({id:'embedded', url:sub.url, lang:sub.lang || 'eng', addon:'Stream'});
+  for (const sub of (s.subtitles || [])) pl.subs.push({id:'embedded', url:sub.url, lang:sub.lang || 'eng', addon:'Stream', own:true});
   if (/\.m3u8(\?|$)/i.test(s.url) && !v.canPlayType('application/vnd.apple.mpegurl')) {
     try {
       if (!window.Hls) await new Promise((res,rej) => document.head.append(h('script', {src:'https://cdn.jsdelivr.net/npm/hls.js@1', onload:res, onerror:rej})));
@@ -311,14 +336,15 @@ async function playBuild(s, title, ctx){
   if (ctx && !ctx.offline && !qc) { if (pr) subs = (pr.subs || []).slice(); else try { subs = await withTimeout(collectSubs(ctx), 5000); } catch {} }   // a downloaded file brings its own subtitles
   const segs = await segP;
   await Promise.race([moreP, sleep(1500)]);                                 // the extra sources: waited for a moment at most, the rest reaches the player while it plays
-  for (const sub of (s.subtitles || [])) subs.push({url:sub.url, lang:sub.lang || 'eng', label:sub.label, flat:sub.flat});
+  for (const sub of (s.subtitles || [])) subs.push({url:sub.url, lang:sub.lang || 'eng', label:sub.label, flat:sub.flat, own:true});
   const pref = qc ? 'fr' : effSub() !== 'off' ? effSub() : null;          // Québec: FR-CA on by default
-  subs.sort((a, b) => (pref && sameLang(b.lang, pref) ? 1 : 0) - (pref && sameLang(a.lang, pref) ? 1 : 0));
+  subRank(subs, s).forEach((x, i) => { x._r = i; });                   // the ones made for this release first: the player turns on the first
+  subs.sort((a, b) => (pref && sameLang(b.lang, pref) ? 1 : 0) - (pref && sameLang(a.lang, pref) ? 1 : 0) || a._r - b._r);
   const seen = {}, picked = [];
   for (const x of subs) {                      // preferred language: up to 6 options, others: up to 2 each
     const n = langName(x.lang), cap = pref && sameLang(x.lang, pref) ? 6 : 2;
     seen[n] = seen[n] || 0;
-    if (seen[n] < cap && picked.length < 24) { seen[n]++; picked.push({url:x.url, lang:code2(x.lang) || String(x.lang), flat:x.flat || undefined, label:x.label ? x.label : qc ? 'FR-CA' + (seen[n] > 1 ? ' ' + seen[n] : '') : n + (seen[n] > 1 ? ' ' + seen[n] : '')}); }
+    if (seen[n] < cap && picked.length < 24) { seen[n]++; picked.push({url:x.url, lang:code2(x.lang) || String(x.lang), flat:x.flat || undefined, label:x.label ? x.label : qc ? 'FR-CA' + (seen[n] > 1 ? ' ' + seen[n] : '') : n + (seen[n] > 1 ? ' ' + seen[n] : '') + (x._src ? ' · ' + x._src : '')}); }   // English 2 · WEB
   }
   const saved = ctx && histGet().find(x => x.k === `${ctx.type}|${ctx.id}`);
   const startMs = ctx && ctx.fresh || uiGet().resume === false ? 0 : saved && !saved.upnext && saved.pos > 20 ? Math.round(saved.pos * 1000) : 0;   // Settings > Playback > Resume
