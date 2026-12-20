@@ -79,6 +79,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.mkv.MatroskaExtractor;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
+import androidx.media3.session.MediaSession;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -653,6 +654,11 @@ public class PlayerActivity extends Activity {
                         spec -> { String u = spec.uri.toString(); if (!u.equals(streamUrl)) return spec;   // only the video link itself (not subtitles or stream pieces)
                             String f = resolveFinal(u); if (DEAD.equals(f)) throw new java.io.IOException("ARCHIVE"); return f == null || f.equals(u) ? spec : spec.withUri(Uri.parse(f)); }), ex))
                 .build();
+        // a movie counts as media: it asks for audio focus (music or YouTube in the background stop; a call or another video pauses it)
+        // and pauses when headphones are unplugged or Bluetooth drops
+        p.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);
+        p.setHandleAudioBecomingNoisy(true);
         p.setVideoChangeFrameRateStrategy(optFps ? C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS : C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
         return p;
     }
@@ -1121,6 +1127,7 @@ public class PlayerActivity extends Activity {
         allowPassthrough = passthrough;
         player = makePlayer(false);
         view.setPlayer(player);
+        if (session != null) try { session.setPlayer(player); } catch (Throwable e) { sessionOff(); sessionOn(); }
         if (trackParams != null) player.setTrackSelectionParameters(trackParams);
         if (optTunnel && tsel != null) tsel.setParameters(tsel.buildUponParameters().setTunnelingEnabled(true));
         player.addListener(playerListener); player.addListener(flatCues);
@@ -2585,6 +2592,7 @@ public class PlayerActivity extends Activity {
            and keeps the video decoder (TVs often have only one), so the next episode was starved and took 20 s+ */
         probePool.shutdownNow(); thumbPool.shutdownNow(); thumbWant.clear(); thumbsBroken = true;
         if (fx != null) { try { fx.release(); } catch (Throwable ignored) { } fx = null; }
+        sessionOff();
         if (player != null) { try { player.release(); } catch (Throwable ignored) { } player = null; }
         AppLog.add("PLAYER", "waiting for the next episode (this player let go of the video)");
         if (controlsOn) { controls.setVisibility(View.GONE); controlsOn = false; }
@@ -2814,10 +2822,32 @@ public class PlayerActivity extends Activity {
         finishWith(false);
     }
 
+    /* ---- media session: AirPods / headset / Bluetooth play-pause buttons control the video while it is on screen.
+       Only while the player is in front: once you leave, the buttons go back to your music (the video stays paused). ---- */
+    private MediaSession session;
+    private static int sessionN = 0;
+    private void sessionOn() {
+        if (session != null || player == null || handing) return;
+        try { session = new MediaSession.Builder(this, player).setId("streamlet-player-" + (++sessionN)).build(); }   // a unique id: the next episode's screen can open before this one closes
+        catch (Throwable e) { session = null; AppLog.add("SESSION", "media buttons unavailable: " + e); }
+    }
+    private void sessionOff() {
+        if (session == null) return;
+        try { session.release(); } catch (Throwable ignored) { }
+        session = null;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        sessionOn();
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
         if (player != null) player.pause();
+        sessionOff();
     }
 
     @Override
@@ -2832,6 +2862,7 @@ public class PlayerActivity extends Activity {
             wnSync(false);
             ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked; ExoPlayerPlugin.finished(lastPos, lastDur, false);
         }
+        sessionOff();
         if (player != null) {
             player.release();
             player = null;
