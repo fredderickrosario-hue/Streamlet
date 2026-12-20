@@ -635,7 +635,7 @@ public class PlayerActivity extends Activity {
                 return new DefaultAudioSink.Builder(ctx)
                         .setAudioCapabilities(allowPassthrough ? AudioCapabilities.getCapabilities(ctx) : AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                         .setEnableFloatOutput(enableFloatOutput)
-                        .setEnableAudioTrackPlaybackParams(true)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)   // ExoPlayer's own speed change (Sonic), not the phone's: the phone's version chirps on pause and seek on some devices
                         .build();
             }
         }.setEnableDecoderFallback(true);
@@ -1036,7 +1036,9 @@ public class PlayerActivity extends Activity {
         }
         @Override protected void onVisibilityChanged(View v, int vis) {
             super.onVisibilityChanged(v, vis);
-            if (vis == View.VISIBLE) startAnimation(turn); else clearAnimation();
+            // only spin when the spinner itself is on: leaving the app and coming back makes the whole screen visible again,
+            // and that call used to restart the turning on a hidden spinner (a turning view is drawn even when hidden)
+            if (vis == View.VISIBLE && getVisibility() == View.VISIBLE) startAnimation(turn); else clearAnimation();
         }
     }
 
