@@ -269,3 +269,4 @@ Choose a source ||| Choisir une source ||| Elegir una fuente
 Watched up to here ||| Vu jusqu’ici ||| Visto hasta aquí
 Trailers on Home ||| Bandes-annonces à l’accueil ||| Tráilers en el inicio
 On the TV, resting on More info for 3 s plays the title's trailer ||| Sur la télé, rester 3 s sur Plus d’infos lance la bande-annonce du titre ||| En la tele, quedarte 3 s en Más información reproduce el tráiler del título
+The player listens to the dialogue for a few minutes, then lines the subtitles up with it (Android app). It can't hear Dolby sound sent straight to a receiver ||| Le lecteur écoute les dialogues quelques minutes, puis aligne les sous-titres dessus (app Android). Il n’entend pas le son Dolby envoyé directement à un récepteur ||| El reproductor escucha los diálogos unos minutos y luego alinea los subtítulos con ellos (app de Android). No oye el sonido Dolby enviado directo a un receptor

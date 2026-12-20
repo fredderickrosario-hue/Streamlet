@@ -68,6 +68,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
@@ -210,6 +211,12 @@ public class PlayerActivity extends Activity {
     private final List<SubCfg> subCfgs = new ArrayList<>();
     private final Map<String, String> subText = new HashMap<>();
     private long subDelayMs = 0;
+    private double subRatio = 1.0;                                         // auto-sync: a subtitle timed at 25 fps on a 23.976 video runs this much slower
+    /* subtitle auto-sync (SubSync.java): the player listens to the dialogue and lines the subtitles up with it */
+    private final SubSync sync = new SubSync();
+    private boolean autoSync = true, syncUser = false, syncBusy = false, syncNoted = false;
+    private int syncPass = 0;
+    private String syncLabel = null, syncState = "";
     private boolean delayDirty = false;
     private String pendingSubLabel = null;
     private final Runnable delayRun = new Runnable() { @Override public void run() { applyDelay(); } };
@@ -277,6 +284,7 @@ public class PlayerActivity extends Activity {
             snapshot();
             ExoPlayerPlugin.progress(lastPos, lastDur);
             probeTick();
+            syncTick();
             handler.postDelayed(this, 5000);
         }
     };
@@ -312,6 +320,7 @@ public class PlayerActivity extends Activity {
         String nt = in.getStringExtra("nextTitle"); nextTitle = nt == null ? "" : nt;
         autoRecover = in.getBooleanExtra("autoPick", false);
         try { alts = new JSONArray(in.getStringExtra("alts") == null ? "[]" : in.getStringExtra("alts")); } catch (Exception e) { alts = new JSONArray(); }
+        autoSync = in.getBooleanExtra("autoSync", true);
         autoNextOn = in.getBooleanExtra("autoNext", true); autoSkipOn = in.getBooleanExtra("autoSkip", false); chainN = in.getIntExtra("chain", 0); stillOn = in.getBooleanExtra("stillOn", false);
         askStill = in.getBooleanExtra("askStill", false) || (stillOn && chainN >= 2 && !nextTitle.isEmpty());   // the 3rd episode in a row with no one touching the remote
         isEpisode = in.getBooleanExtra("episode", false);
@@ -633,11 +642,11 @@ public class PlayerActivity extends Activity {
         DefaultRenderersFactory rf = new DefaultRenderersFactory(this) {
             @Override protected AudioSink buildAudioSink(Context ctx, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
                 // speed changes need decoded sound: with Dolby/DTS passed straight to the TV the speed would stay 1x
-                return new DefaultAudioSink.Builder(ctx)
+                return new SyncTap(new DefaultAudioSink.Builder(ctx)
                         .setAudioCapabilities(allowPassthrough ? AudioCapabilities.getCapabilities(ctx) : AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)   // ExoPlayer's own speed change (Sonic), not the phone's: the phone's version chirps on pause and seek on some devices
-                        .build();
+                        .build(), sync);                                    // the dialogue is heard on its way out, for subtitle auto-sync
             }
         }.setEnableDecoderFallback(true);
         if (!optHw) rf.setMediaCodecSelector(new MediaCodecSelector() {          // software decoders first
@@ -2293,10 +2302,15 @@ public class PlayerActivity extends Activity {
         for (int i = 0; i < 4; i++) {
             if (i == 2) { LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(dp(90), -2); r.addView(val, vp); }
             final long st = steps[i];
-            r.addView(chip(names[i], false, v -> { subDelayMs += st; val.setText(delayText()); markDelay(); }));
+            r.addView(chip(names[i], false, v -> { subDelayMs += st; syncUser = true; val.setText(delayText()); markDelay(); }));   // set by hand: auto-sync stays out of it
         }
-        r.addView(chip("Reset", false, v -> { subDelayMs = 0; val.setText(delayText()); markDelay(); }));
+        r.addView(chip("Reset", false, v -> { subDelayMs = 0; subRatio = 1.0; syncUser = true; val.setText(delayText()); markDelay(); }));
         box.addView(r);
+        if (autoSync && !subCfgs.isEmpty()) {                               // what auto-sync is doing
+            TextView n = text(syncLine(), 13, false);
+            n.setAlpha(.6f); n.setPadding(dp(6), dp(8), 0, 0);
+            box.addView(n);
+        }
         if (subCfgs.isEmpty()) {
             TextView n = text("Sync works with downloaded subtitles, not ones built into the video", 13, false);
             n.setAlpha(.5f); n.setPadding(dp(6), dp(8), 0, 0);
@@ -2354,14 +2368,14 @@ public class PlayerActivity extends Activity {
     /* ---- subtitle delay: shift the downloaded subtitle files and reload them ---- */
     private static final Pattern TS = Pattern.compile("(?:(\\d{1,2}):)?(\\d{2}):(\\d{2})[.,](\\d{3})");
 
-    private static String shiftSub(String text, long delta, boolean vtt) {
+    private static String shiftSub(String text, long delta, double ratio, boolean vtt) {
         StringBuilder out = new StringBuilder(text.length() + 64);
         for (String line : text.split("\r?\n", -1)) {
             if (line.contains("-->")) {
                 Matcher m = TS.matcher(line);
                 StringBuffer sb = new StringBuffer();
                 while (m.find()) {
-                    long t = ((m.group(1) == null ? 0 : Long.parseLong(m.group(1))) * 3600 + Long.parseLong(m.group(2)) * 60 + Long.parseLong(m.group(3))) * 1000 + Long.parseLong(m.group(4)) + delta;
+                    long t = Math.round((((m.group(1) == null ? 0 : Long.parseLong(m.group(1))) * 3600 + Long.parseLong(m.group(2)) * 60 + Long.parseLong(m.group(3))) * 1000 + Long.parseLong(m.group(4))) * ratio) + delta;
                     if (t < 0) t = 0;
                     long hh = t / 3600000, mm = (t / 60000) % 60, ss = (t / 1000) % 60, ms = t % 1000;
                     m.appendReplacement(sb, String.format(Locale.US, "%02d:%02d:%02d%s%03d", hh, mm, ss, vtt ? "." : ",", ms));
@@ -2393,11 +2407,95 @@ public class PlayerActivity extends Activity {
         } finally { c.disconnect(); }
     }
 
+    /* ---- subtitle auto-sync: every 5 s while playing; after 2.5 min of sound heard (then 7 and 15 min if it wasn't sure) ---- */
+    private SubCfg selSubCfg() {
+        if (player == null) return null;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) {
+                Format f = g.getTrackFormat(i);
+                for (SubCfg c : subCfgs) if (c.label != null && c.label.equals(f.label)) return c;
+                return null;                                                 // a subtitle inside the video file
+            }
+        }
+        return null;
+    }
+    private String syncLine() {
+        if (syncUser) return "Auto-sync is off for this video: you set it yourself";
+        if (sync.passthrough) return "Auto-sync can't hear the dialogue while Dolby sound goes straight to your TV or receiver (Settings > Dolby passthrough)";
+        if (syncState.isEmpty()) return "Auto-sync listens to the dialogue for a few minutes, then lines the subtitles up";
+        return syncState;
+    }
+    private void syncTick() {
+        if (!autoSync || syncUser || syncBusy || player == null || subCfgs.isEmpty() || syncPass >= 3 || handing) return;
+        if (!sync.usable()) {
+            if (sync.passthrough && !syncNoted) { syncNoted = true; AppLog.add("SUBSYNC", "can't listen: " + sync.what); }
+            return;
+        }
+        if (!syncNoted) { syncNoted = true; AppLog.add("SUBSYNC", "listening (" + sync.what + ")"); }
+        long lag = sync.lastMediaUs / 1000 - player.getCurrentPosition();     // the sound it hears should be just ahead of the picture
+        if (sync.lastMediaUs >= 0 && player.isPlaying() && Math.abs(lag) > 8000) { AppLog.add("SUBSYNC", "sound times don't match the video (" + lag + " ms): off"); syncPass = 3; return; }
+        final SubCfg c = selSubCfg();
+        if (c == null || !c.shiftable) return;                               // subtitles off, or ones in the video / ASS
+        if (!c.label.equals(syncLabel)) { syncLabel = c.label; syncPass = 0; syncState = ""; }   // another subtitle: again (the sound heard so far still counts)
+        int heard = sync.seconds(), need = syncPass == 0 ? 150 : syncPass == 1 ? 420 : 900;
+        if (heard < need) { if (syncState.isEmpty() || syncState.startsWith("Auto-sync is listening")) syncState = "Auto-sync is listening to the dialogue (" + heard / 60 + " of " + need / 60 + " min)"; return; }
+        syncBusy = true;
+        final int pass = syncPass;
+        AppLog.add("SUBSYNC", "look " + (pass + 1) + ": " + heard + " s of sound heard, it runs " + lag + " ms ahead of the picture");
+        new Thread(() -> {
+            SubSync.Result r = null;
+            try {
+                String txt;
+                synchronized (subText) { txt = subText.get(c.url); }
+                if (txt == null) { txt = download(c.url); synchronized (subText) { subText.put(c.url, txt); } }
+                r = sync.align(SubSync.cues(txt), 60000);
+            } catch (Throwable e) { AppLog.add("SUBSYNC", "failed: " + e.getClass().getSimpleName()); }
+            final SubSync.Result res = r;
+            runOnUiThread(() -> { syncBusy = false; syncPass = pass + 1; syncDone(res, c.label); });
+        }).start();
+    }
+    private void syncDone(SubSync.Result r, String label) {
+        if (player == null || syncUser || !label.equals(syncLabel)) return;
+        if (r == null) return;
+        AppLog.add("SUBSYNC", label + ": " + r + (r.sure ? "" : " - not sure, waiting for more"));
+        if (!r.sure) { syncState = "Auto-sync isn't sure yet: still listening"; return; }
+        long was = subDelayMs; double wasR = subRatio;
+        if (Math.abs(r.offsetMs - was) < 200 && r.ratio == wasR) {
+            syncPass = 3; syncState = "Auto-sync: the subtitles match the dialogue (" + delayText() + ")"; return;
+        }
+        if (syncPass >= 2 && Math.abs(r.offsetMs - was) < 400 && r.ratio == wasR) { syncPass = 3; return; }   // a later look that barely differs: left as it is
+        subDelayMs = r.offsetMs; subRatio = r.ratio;
+        syncState = "Auto-sync lined the subtitles up with the dialogue (" + delayText() + (r.ratio == 1.0 ? "" : ", speed fixed") + ")";
+        if (syncPass >= 2) syncPass = 3;
+        applyDelay();
+        flash("Subtitles synced to the dialogue (" + delayText() + ")", 2500);
+    }
+
+    /* the sound on its way to the speakers: a copy of what's heard goes to the auto-sync (read only, the sound isn't changed).
+       Written for Media3 1.8 (configure with a Format; later versions take an AudioSinkConfig instead) */
+    private static final class SyncTap extends ForwardingAudioSink {
+        private final SubSync s;
+        private java.nio.ByteBuffer lastB = null;
+        private long lastT = Long.MIN_VALUE;
+        SyncTap(AudioSink sink, SubSync s) { super(sink); this.s = s; }
+        @Override public void configure(Format f, int specifiedBufferSize, int[] outputChannels) throws AudioSink.ConfigurationException {
+            try { s.format(MimeTypes.AUDIO_RAW.equals(f.sampleMimeType), f.pcmEncoding == C.ENCODING_PCM_16BIT, f.pcmEncoding == C.ENCODING_PCM_FLOAT, f.sampleRate, f.channelCount); } catch (Throwable ignored) { }
+            super.configure(f, specifiedBufferSize, outputChannels);
+        }
+        @Override public boolean handleBuffer(java.nio.ByteBuffer b, long presentationTimeUs, int encodedAccessUnitCount) throws AudioSink.InitializationException, AudioSink.WriteException {
+            if (b != lastB || presentationTimeUs != lastT) { lastB = b; lastT = presentationTimeUs; try { s.feed(b, presentationTimeUs); } catch (Throwable ignored) { } }   // the same buffer handed again (not all written yet): heard once
+            return super.handleBuffer(b, presentationTimeUs, encodedAccessUnitCount);
+        }
+        @Override public void flush() { try { s.flush(); } catch (Throwable ignored) { } lastB = null; lastT = Long.MIN_VALUE; super.flush(); }
+    }
+
     private void applyDelay() {
         delayDirty = false;
         handler.removeCallbacks(delayRun);
         if (player == null || subCfgs.isEmpty()) return;
         final long d = subDelayMs, pos = player.getCurrentPosition();
+        final double ratio = subRatio;
         final boolean playing = player.getPlayWhenReady();
         String sel = null;
         for (TrackRef t : tracksOf(C.TRACK_TYPE_TEXT)) if (t.sel) sel = t.label;
@@ -2424,7 +2522,7 @@ public class PlayerActivity extends Activity {
                             u = Uri.fromFile(fa);
                         } else {
                             File f = new File(getCacheDir(), "sub" + i + (c.vtt ? ".vtt" : ".srt"));
-                            try (FileOutputStream fo = new FileOutputStream(f)) { fo.write((d == 0 ? txt : shiftSub(txt, d, c.vtt)).getBytes("UTF-8")); }
+                            try (FileOutputStream fo = new FileOutputStream(f)) { fo.write((d == 0 && ratio == 1.0 ? txt : shiftSub(txt, d, ratio, c.vtt)).getBytes("UTF-8")); }
                             u = Uri.fromFile(f);
                         }
                     } catch (Exception ignored) { u = Uri.parse(c.url); }

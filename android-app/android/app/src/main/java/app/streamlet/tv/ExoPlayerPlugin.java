@@ -387,6 +387,7 @@ public class ExoPlayerPlugin extends Plugin {
         i.putExtra("curSeason", d.getInteger("curSeason", 1));
         i.putExtra("curEpisode", d.getInteger("curEpisode", 0));
         i.putExtra("subDelay", d.optLong("subDelay", 0L));
+        i.putExtra("autoSync", d.getBoolean("autoSync", true));
         i.putExtra("autoPick", d.getBoolean("autoPick", false));
         i.putExtra("alts", d.getString("alts", "[]"));
         i.putExtra("langAlts", d.getString("langAlts", ""));
