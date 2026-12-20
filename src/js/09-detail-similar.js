@@ -313,7 +313,7 @@ function epCard(addon, type, meta, v, sorted, soon, th, hist, again){
 }
 /* TV: the lower half of an entry page: rows of episodes / sources, cast and crew, similar titles */
 function tvRowsFor(addon, type, meta, title, els, opts = {}){
-  const people = [chipsSection('Cast', listOf(meta, 'cast', 'cast'), meta, type), chipsSection('Director', listOf(meta, 'director', 'director'), meta, type), chipsSection('Writer', listOf(meta, 'writer', 'writer'), meta, type)].filter(Boolean);
+  const people = [castSection(meta, type), chipsSection('Director', listOf(meta, 'director', 'director'), meta, type), chipsSection('Writer', listOf(meta, 'writer', 'writer'), meta, type)].filter(Boolean);
   let simRow = null;
   if (opts.sim !== false) { const sim = h('div', {class:'dpane'}); similarPane(sim, addon, type, meta); simRow = h('section', {class:'drow dsimr'}, h('h3', {class:'drt'}, 'More like this'), sim); }
   return h('div', {class:'dp2'}, h('div', {class:'dp2in'},
@@ -349,17 +349,38 @@ function tvDetails(meta, type, sorted){
     ['Writer', listOf(meta, 'writer', 'writer').slice(0, 3).join(', ')]].filter(f => f[1]);
   const cast = h('div', {class:'ddcast'});
   const names = listOf(meta, 'cast', 'cast').slice(0, 16);
-  const card = c => h('button', {class:'ccard', type:'button', onclick:() => openPerson({name:c.name, id:c.pid, meta, type})},
-    c.pic ? h('img', {src:c.pic, alt:'', loading:'lazy', decoding:'async', onerror:e => { e.target.replaceWith(h('span', {class:'cini'}, initials(c.name))); }}) : h('span', {class:'cini'}, initials(c.name)),
-    h('b', null, c.name), c.role ? h('span', {class:'crole'}, c.role) : null);
-  cast.append(...names.map(n => card({name:n})));
-  castList(meta, type).then(l => { if (l && l.length) cast.replaceChildren(...l.map(card)); });
+  fillCast(cast, names, meta, type);
   return h('section', {class:'drow ddet'},
     h('div', {class:'ddl'},
       h('h3', {class:'ddh'}, 'About'),
       meta.description ? h('p', {class:'dddesc'}, meta.description) : null,
       h('dl', {class:'ddfacts'}, facts.map(([k, v]) => [h('dt', null, k), h('dd', null, v)]).flat())),
     h('div', {class:'ddr'}, h('h3', {class:'ddh'}, 'Cast'), cast));
+}
+/* a cast member as a card: the photo in a poster frame (initials when there's none), the name, the part they play */
+function castCard(c, meta, type){
+  const ph = h('div', {class:'poster ccp'}, h('span', {class:'cini'}, initials(c.name)));
+  if (c.pic) ph.prepend(h('img', {src:c.pic, alt:'', loading:'lazy', decoding:'async', onerror:e => e.target.remove()}));
+  return h('button', {class:'card ccard', type:'button', onclick:() => openPerson({name:c.name, id:c.pid, meta, type})},
+    ph, h('span', {class:'t'}, c.name), c.role ? h('span', {class:'s'}, c.role) : null);
+}
+/* the names the addon gave first, then TMDB's cast with photos and parts once it's in (focus stays on the same card) */
+function fillCast(box, names, meta, type){
+  box.append(...names.map(n => castCard({name:n}, meta, type)));
+  castList(meta, type).then(l => {
+    if (!l || !l.length) return;
+    const at = [...box.children].indexOf(document.activeElement);
+    box.replaceChildren(...l.map(c => castCard(c, meta, type)));
+    if (at >= 0) (box.children[Math.min(at, box.children.length - 1)] || box.firstElementChild).focus({preventScroll:true});
+  }).catch(() => {});
+}
+/* Cast & crew row: the cast as a row of cards */
+function castSection(meta, type){
+  const names = listOf(meta, 'cast', 'cast').slice(0, 16);
+  if (!names.length) return null;
+  const box = h('div', {class:'cchips ccast'});
+  fillCast(box, names, meta, type);
+  return h('div', {class:'dsec dcast'}, h('h4', null, 'Cast'), box);
 }
 const initials = n => String(n || '?').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
 /* TV: the lower half of a show's page as tabs (Episodes / Details / More like this); moving onto a tab shows it */
@@ -478,7 +499,6 @@ async function openDetail(addon, type, item, opts = {}){
       meta.description ? h('p', {class:'ddesc'}, meta.description) : null,
       h('button', {class:'dmorebtn', type:'button', onclick:e => { const on = d.classList.toggle('dmore'); e.currentTarget.textContent = on ? 'Less details' : 'More details'; }}, d.classList.contains('dmore') ? 'Less details' : 'More details'),
       ph(genres.length ? h('div', {class:'dgen'}, genres.map(g => h('button', {class:'pillx', type:'button', onclick:() => searchFor(g)}, g))) : null),   // phone: shown by More details, right under the description
-      ph(chipsSection('Cast', listOf(meta, 'cast', 'cast'), meta, type)), ph(chipsSection('Director', listOf(meta, 'director', 'director'), meta, type)), ph(chipsSection('Writer', listOf(meta, 'writer', 'writer'), meta, type)),
       acts, collBtn(meta, type), infoPanel(meta, genres), hintEl()));
     const tvRows = (title, els) => tvRowsFor(addon, type, meta, title, els, type === 'series' && withStreams ? {after:[eoSection(meta, reloadMeta)]} : {});
     if (withStreams && sorted.length) {                                    // ---- series: seasons + episodes
@@ -512,7 +532,7 @@ async function openDetail(addon, type, item, opts = {}){
         const rows = tvRows('Episodes', [h('div', {class:'sbar'}, sbtn, hdActs), list]);
         const inn = rows.querySelector('.dp2in'), tab = d.dataset.tab || 'eps';
         const tb = (k, t) => h('button', {class:'dtab' + (tab === k ? ' on' : ''), type:'button', 'data-k':k, onclick:() => { d.dataset.tab = k; inn.dataset.tab = k; tabs.querySelectorAll('.dtab').forEach(b => b.classList.toggle('on', b.dataset.k === k)); }}, t);
-        const tabs = h('div', {class:'dtabs'}, tb('eps', 'Episodes'), rows.querySelector('.dsimr') ? tb('sim', 'More like this') : null);
+        const tabs = h('div', {class:'dtabs'}, tb('eps', 'Episodes'), rows.querySelector('.dpeople') ? tb('cast', 'Cast') : null, rows.querySelector('.dsimr') ? tb('sim', 'More like this') : null);
         inn.dataset.tab = tab; inn.classList.add('dtabbed'); inn.prepend(tabs);
         body.append(rows);
       } else {                                                            // TV: seasons in a column on the left, the episodes in a list beside them, under Episodes / Details / More like this tabs
