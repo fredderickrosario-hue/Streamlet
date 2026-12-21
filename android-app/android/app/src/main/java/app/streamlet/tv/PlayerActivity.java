@@ -2426,50 +2426,87 @@ public class PlayerActivity extends Activity {
         if (syncState.isEmpty()) return "Auto-sync listens to the dialogue for a few minutes, then lines the subtitles up";
         return syncState;
     }
+    /* first a look over everything heard (2.5 min in; again at 7 and 15 min if it wasn't sure). Once it's sure, it keeps following:
+       every 90 s of sound, the last 3 minutes are checked, so subtitles that slowly slide (another speed) or jump at the ad breaks
+       (another cut) are put right as the video goes (SubSync.Tracker) */
+    private final SubSync.Tracker syncTrack = new SubSync.Tracker();
+    private boolean syncLocked = false;
+    private int syncLookAt = 0;
+    private List<long[]> syncCues = null;
+    private String syncCuesFor = null;
+    private List<long[]> syncCuesOf(SubCfg c) throws Exception {
+        if (syncCues != null && c.url.equals(syncCuesFor)) return syncCues;
+        String txt;
+        synchronized (subText) { txt = subText.get(c.url); }
+        if (txt == null) { txt = download(c.url); synchronized (subText) { subText.put(c.url, txt); } }
+        syncCues = SubSync.cues(txt); syncCuesFor = c.url;
+        return syncCues;
+    }
     private void syncTick() {
-        if (!autoSync || syncUser || syncBusy || player == null || subCfgs.isEmpty() || syncPass >= 3 || handing) return;
+        if (!autoSync || syncUser || syncBusy || player == null || subCfgs.isEmpty() || handing) return;
         if (!sync.usable()) {
             if (sync.passthrough && !syncNoted) { syncNoted = true; AppLog.add("SUBSYNC", "can't listen: " + sync.what); }
             return;
         }
         if (!syncNoted) { syncNoted = true; AppLog.add("SUBSYNC", "listening (" + sync.what + ")"); }
-        long lag = sync.lastMediaUs / 1000 - player.getCurrentPosition();     // the sound it hears should be just ahead of the picture
-        if (sync.lastMediaUs >= 0 && player.isPlaying() && Math.abs(lag) > 8000) { AppLog.add("SUBSYNC", "sound times don't match the video (" + lag + " ms): off"); syncPass = 3; return; }
+        final long pos = player.getCurrentPosition(), lag = sync.lastMediaUs / 1000 - pos;   // the sound it hears should be just ahead of the picture
+        if (sync.lastMediaUs >= 0 && player.isPlaying() && Math.abs(lag) > 8000) { AppLog.add("SUBSYNC", "sound times don't match the video (" + lag + " ms): off"); syncUser = true; return; }
         final SubCfg c = selSubCfg();
         if (c == null || !c.shiftable) return;                               // subtitles off, or ones in the video / ASS
-        if (!c.label.equals(syncLabel)) { syncLabel = c.label; syncPass = 0; syncState = ""; }   // another subtitle: again (the sound heard so far still counts)
-        int heard = sync.seconds(), need = syncPass == 0 ? 150 : syncPass == 1 ? 420 : 900;
-        if (heard < need) { if (syncState.isEmpty() || syncState.startsWith("Auto-sync is listening")) syncState = "Auto-sync is listening to the dialogue (" + heard / 60 + " of " + need / 60 + " min)"; return; }
-        syncBusy = true;
-        final int pass = syncPass;
-        AppLog.add("SUBSYNC", "look " + (pass + 1) + ": " + heard + " s of sound heard, it runs " + lag + " ms ahead of the picture");
+        if (!c.label.equals(syncLabel)) { syncLabel = c.label; syncPass = 0; syncLocked = false; syncState = ""; }   // another subtitle: again (the sound heard so far still counts)
+        final int heard = sync.seconds();
+        if (!syncLocked) {
+            if (syncPass >= 3) return;
+            int need = syncPass == 0 ? 150 : syncPass == 1 ? 420 : 900;
+            if (heard < need) { if (syncState.isEmpty() || syncState.startsWith("Auto-sync is listening")) syncState = "Auto-sync is listening to the dialogue (" + heard / 60 + " of " + need / 60 + " min)"; return; }
+            syncBusy = true;
+            final int pass = syncPass;
+            AppLog.add("SUBSYNC", "look " + (pass + 1) + ": " + heard + " s of sound heard, it runs " + lag + " ms ahead of the picture");
+            new Thread(() -> {
+                SubSync.Result r = null;
+                try { r = sync.align(syncCuesOf(c), 60000); } catch (Throwable e) { AppLog.add("SUBSYNC", "failed: " + e.getClass().getSimpleName()); }
+                final SubSync.Result res = r;
+                runOnUiThread(() -> { syncBusy = false; syncPass = pass + 1; syncDone(res, c.label, pos - heard * 500L, heard); });
+            }).start();
+            return;
+        }
+        if (heard - syncLookAt < 90) return;                                // following: every 90 s of sound
+        syncLookAt = heard; syncBusy = true;
+        final long from = Math.max(0, pos - 180000), ratio0 = Double.doubleToLongBits(subRatio), delay0 = subDelayMs;
         new Thread(() -> {
             SubSync.Result r = null;
-            try {
-                String txt;
-                synchronized (subText) { txt = subText.get(c.url); }
-                if (txt == null) { txt = download(c.url); synchronized (subText) { subText.put(c.url, txt); } }
-                r = sync.align(SubSync.cues(txt), 60000);
-            } catch (Throwable e) { AppLog.add("SUBSYNC", "failed: " + e.getClass().getSimpleName()); }
+            try { r = sync.alignWindow(syncCuesOf(c), Double.longBitsToDouble(ratio0), delay0, 10000, from, pos); } catch (Throwable e) { AppLog.add("SUBSYNC", "failed: " + e.getClass().getSimpleName()); }
             final SubSync.Result res = r;
-            runOnUiThread(() -> { syncBusy = false; syncPass = pass + 1; syncDone(res, c.label); });
+            runOnUiThread(() -> { syncBusy = false; syncFollow(res, c.label, (from + pos) / 2, Double.longBitsToDouble(ratio0), delay0); });
         }).start();
     }
-    private void syncDone(SubSync.Result r, String label) {
-        if (player == null || syncUser || !label.equals(syncLabel)) return;
-        if (r == null) return;
+    /** the first look's answer */
+    private void syncDone(SubSync.Result r, String label, long centerMs, int heard) {
+        if (player == null || syncUser || !label.equals(syncLabel) || r == null) return;
         AppLog.add("SUBSYNC", label + ": " + r + (r.sure ? "" : " - not sure, waiting for more"));
         if (!r.sure) { syncState = "Auto-sync isn't sure yet: still listening"; return; }
-        long was = subDelayMs; double wasR = subRatio;
-        if (Math.abs(r.offsetMs - was) < 200 && r.ratio == wasR) {
-            syncPass = 3; syncState = "Auto-sync: the subtitles match the dialogue (" + delayText() + ")"; return;
-        }
-        if (syncPass >= 2 && Math.abs(r.offsetMs - was) < 400 && r.ratio == wasR) { syncPass = 3; return; }   // a later look that barely differs: left as it is
-        subDelayMs = r.offsetMs; subRatio = r.ratio;
-        syncState = "Auto-sync lined the subtitles up with the dialogue (" + delayText() + (r.ratio == 1.0 ? "" : ", speed fixed") + ")";
-        if (syncPass >= 2) syncPass = 3;
+        syncLocked = true; syncLookAt = heard;
+        boolean same = Math.abs(r.offsetMs - subDelayMs) < 200 && r.ratio == subRatio;
+        if (!same) { subDelayMs = r.offsetMs; subRatio = r.ratio; }
+        syncTrack.lock(centerMs, subRatio, subDelayMs);
+        syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
+        if (same) return;
         applyDelay();
         flash("Subtitles synced to the dialogue (" + delayText() + ")", 2500);
+    }
+    /** a look at the last 3 minutes while following */
+    private void syncFollow(SubSync.Result r, String label, long centerMs, double ratio0, long delay0) {
+        if (player == null || syncUser || !label.equals(syncLabel) || r == null || !syncLocked) return;
+        if (subDelayMs != delay0 || subRatio != ratio0) return;             // changed meanwhile
+        if (!r.sure) { AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: not sure (" + r + ")"); return; }
+        double[] m = syncTrack.look(centerMs, r.offsetMs, ratio0, delay0);
+        if (m == null) return;
+        subRatio = Math.round(m[0] * 100000) / 100000.0; subDelayMs = Math.round(m[1]);
+        AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: they slid to " + String.format(Locale.US, "%+.2f s", r.offsetMs / 1000.0)
+                + ("speed".equals(syncTrack.why) ? ": a speed difference, now speed " + String.format(Locale.US, "%.5f", subRatio) + ", shift " + delayText() : ": moved (a different cut)") + " [" + r + "]");
+        syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
+        applyDelay();
+        flash("Subtitles re-synced (" + delayText() + ")", 2000);
     }
 
     /* the sound on its way to the speakers: a copy of what's heard goes to the auto-sync (read only, the sound isn't changed).

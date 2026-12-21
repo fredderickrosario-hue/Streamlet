@@ -107,13 +107,9 @@ final class SubSync {
     }
     static final double[] RATIOS = {1.0, 25.0 / 23.976, 23.976 / 25.0};
 
-    /** the best shift (and speed) for these lines; sure = the match stands well clear of every other shift */
-    Result align(List<long[]> cues, long maxOffMs) {
-        float[] E; byte[] H; int n;
-        synchronized (lock) { n = e.length; E = e.clone(); H = have.clone(); }
-        Result r = new Result();
-        if (n == 0 || cues.size() < 10) return r;
-        /* dialogue against pauses: each slot's loudness against the 3 s around it (scenes differ in level), in standard units */
+    /** dialogue against pauses, as running sums: each slot's loudness against the 3 s around it (scenes differ in level), in
+     *  standard units; slots outside [from, to) count as nothing. null if too little has been heard */
+    private double[] zPrefix(float[] E, byte[] H, int n, int from, int to) {
         double[] ps = new double[n + 1]; int[] pc = new int[n + 1];
         for (int i = 0; i < n; i++) { ps[i + 1] = ps[i] + (H[i] != 0 ? E[i] : 0); pc[i + 1] = pc[i] + (H[i] != 0 ? 1 : 0); }
         double[] z = new double[n]; double sum = 0, sq = 0; int k = 0;
@@ -123,38 +119,103 @@ final class SubSync {
             double v = E[i] - (ps[b] - ps[a]) / Math.max(1, c);
             z[i] = v; sum += v; sq += v * v; k++;
         }
-        if (k < 3000) return r;
+        if (k < 3000) return null;
         double mean = sum / k, sd = Math.sqrt(Math.max(1e-9, sq / k - mean * mean));
         double[] P = new double[n + 1];
-        for (int i = 0; i < n; i++) { double v = H[i] != 0 ? Math.max(-3, Math.min(3, (z[i] - mean) / sd)) : 0; P[i + 1] = P[i] + v; }
+        for (int i = 0; i < n; i++) { double v = H[i] != 0 && i >= from && i < to ? Math.max(-3, Math.min(3, (z[i] - mean) / sd)) : 0; P[i + 1] = P[i] + v; }
+        return P;
+    }
+
+    /** the best shift (and speed) for these lines over everything heard; sure = the match stands well clear of every other shift */
+    Result align(List<long[]> cues, long maxOffMs) {
+        float[] E; byte[] H; int n;
+        synchronized (lock) { n = e.length; E = e.clone(); H = have.clone(); }
+        Result r = new Result();
+        if (n == 0 || cues.size() < 10) return r;
+        double[] P = zPrefix(E, H, n, 0, n);
+        if (P == null) return r;
         int M = (int) (maxOffMs / 10);
+        search(r, cues, RATIOS, -M, M, -M, M, P, H, n, 0, n);
+        r.sure = r.lines >= 20 && r.conf >= 5.5 && r.margin <= 0.8;
+        return r;
+    }
+
+    /** the best shift for the lines of the last few minutes only (from..to, video ms), close to the current one: subtitles that
+     *  slowly slide (a slightly different speed) or jump at the ad breaks (a different cut) are caught as the video goes */
+    Result alignWindow(List<long[]> cues, double ratio, long aroundMs, long rangeMs, long fromMs, long toMs) {
+        float[] E; byte[] H; int n;
+        synchronized (lock) { n = e.length; E = e.clone(); H = have.clone(); }
+        Result r = new Result();
+        int from = (int) Math.max(0, fromMs / 10), to = (int) Math.min(n, toMs / 10);
+        if (n == 0 || to - from < 6000) return r;
+        int heard = 0; for (int i = from; i < to; i++) if (H[i] != 0) heard++;
+        if (heard < 12000) return r;                                         // at least 2 minutes of it heard
+        double[] P = zPrefix(E, H, n, from, to);
+        if (P == null) return r;
+        int c = (int) (aroundMs / 10), R = (int) (rangeMs / 10), W = 6000;     // judged against every shift within a minute, picked close by
+        search(r, cues, new double[]{ratio}, c - W, c + W, c - R, c + R, P, H, n, from, to);
+        r.sure = r.lines >= 15 && r.conf >= 5.0 && r.margin <= 0.75;
+        return r;
+    }
+
+    private void search(Result r, List<long[]> cues, double[] ratios, int oFrom, int oTo, int pFrom, int pTo, double[] P, byte[] H, int n, int from, int to) {
         double bestAll = -1e18; int bestOff = 0; double bestRatio = 1; double[] bestS = null;
-        for (double ratio : RATIOS) {
+        for (double ratio : ratios) {
             int m = cues.size(); int[] A = new int[m], B = new int[m];
             for (int i = 0; i < m; i++) { A[i] = (int) Math.round(cues.get(i)[0] * ratio / 10.0); B[i] = (int) Math.round(cues.get(i)[1] * ratio / 10.0); }
-            double[] S = new double[2 * M + 1];
-            for (int o = -M; o <= M; o++) {
+            double[] S = new double[oTo - oFrom + 1];
+            for (int o = oFrom; o <= oTo; o++) {
                 double s = 0;
                 for (int i = 0; i < m; i++) {
                     int a = A[i] + o, b = B[i] + o;
-                    if (b <= 0 || a >= n) continue;
+                    if (b <= from || a >= to) continue;
                     s += P[Math.min(n, Math.max(0, b))] - P[Math.min(n, Math.max(0, a))];
                 }
-                S[o + M] = s;
+                S[o - oFrom] = s;
             }
-            int bo = 0; for (int i = 1; i < S.length; i++) if (S[i] > S[bo]) bo = i;
-            double pen = ratio == 1 ? 0 : Math.abs(S[bo]) * 0.12;            // another speed has to win clearly
-            if (S[bo] - pen > bestAll) { bestAll = S[bo] - pen; bestOff = bo - M; bestRatio = ratio; bestS = S; }
+            int bo = Math.max(0, pFrom - oFrom); for (int i = bo + 1; i <= Math.min(S.length - 1, pTo - oFrom); i++) if (S[i] > S[bo]) bo = i;
+            double pen = ratio == ratios[0] ? 0 : Math.abs(S[bo]) * 0.12;     // another speed has to win clearly
+            if (S[bo] - pen > bestAll) { bestAll = S[bo] - pen; bestOff = bo + oFrom; bestRatio = ratio; bestS = S; }
         }
+        int at = bestOff - oFrom;
         double mu = 0, var = 0; for (double s : bestS) mu += s; mu /= bestS.length; for (double s : bestS) var += (s - mu) * (s - mu);
-        double sdS = Math.sqrt(var / bestS.length), top = bestS[bestOff + M], second = -1e18;
-        for (int i = 0; i < bestS.length; i++) if (Math.abs(i - (bestOff + M)) > 150 && bestS[i] > second) second = bestS[i];
+        double sdS = Math.sqrt(var / bestS.length), top = bestS[at], second = -1e18;
+        for (int i = 0; i < bestS.length; i++) if (Math.abs(i - at) > 150 && bestS[i] > second) second = bestS[i];
         int lines = 0;
-        for (long[] c : cues) { int a = (int) Math.round(c[0] * bestRatio / 10.0) + bestOff; if (a >= 0 && a < n && H[a] != 0) lines++; }
+        for (long[] c : cues) { int a = (int) Math.round(c[0] * bestRatio / 10.0) + bestOff; if (a >= from && a < to && a < n && a >= 0 && H[a] != 0) lines++; }
         r.offsetMs = bestOff * 10L; r.ratio = bestRatio; r.lines = lines;
         r.conf = sdS > 0 ? (top - mu) / sdS : 0;
-        r.margin = top - mu > 0 ? (second - mu) / (top - mu) : 1;
-        r.sure = lines >= 20 && r.conf >= 5.5 && r.margin <= 0.8;
-        return r;
+        r.margin = second > -1e17 && top - mu > 0 ? (second - mu) / (top - mu) : 0;
+    }
+
+    /** follows the subtitles through the video: where they really were at each look (subtitle time against video time). If they
+     *  slide along a straight line, it's a speed difference: speed and shift are worked out from the line, so they stay right after.
+     *  If they jump, it's a different cut: just moved, and the line starts over from there */
+    static final class Tracker {
+        final List<double[]> pts = new ArrayList<>();                      // {subtitle ms, video ms}
+        int fixes = 0;
+        String why = "";
+        void lock(long centerVideoMs, double ratio, long delay) { pts.clear(); pts.add(new double[]{(centerVideoMs - delay) / ratio, centerVideoMs}); }
+        /** a sure look around centerVideoMs found the subtitles need foundDelay (at the current speed): {speed, shift} to use now, or null */
+        double[] look(long centerVideoMs, long foundDelay, double ratio, long curDelay) {
+            pts.add(new double[]{(centerVideoMs - foundDelay) / ratio, centerVideoMs});
+            while (pts.size() > 10) pts.remove(0);
+            if (Math.abs(foundDelay - curDelay) < 300 || fixes >= 12) { why = ""; return null; }
+            fixes++;
+            if (pts.size() >= 3) {
+                int k = pts.size(); double ms = 0, mv = 0;
+                for (double[] p : pts) { ms += p[0]; mv += p[1]; }
+                ms /= k; mv /= k;
+                double cov = 0, var = 0;
+                for (double[] p : pts) { cov += (p[0] - ms) * (p[1] - mv); var += (p[0] - ms) * (p[0] - ms); }
+                double a = var > 0 ? cov / var : ratio, b = mv - a * ms, worst = 0;
+                for (double[] p : pts) worst = Math.max(worst, Math.abs(a * p[0] + b - p[1]));
+                double span = pts.get(k - 1)[0] - pts.get(0)[0];
+                if (span >= 300000 && worst <= 200 && Math.abs(a / ratio - 1) < 0.006) { why = "speed"; return new double[]{a, b}; }
+                if (worst > 200) { double[] last = pts.get(k - 1); pts.clear(); pts.add(last); }   // a jump: the line starts over
+            }
+            why = "shift";
+            return new double[]{ratio, foundDelay};
+        }
     }
 }
