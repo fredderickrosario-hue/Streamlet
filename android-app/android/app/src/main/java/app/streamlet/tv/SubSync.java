@@ -194,6 +194,30 @@ final class SubSync {
     /** follows the subtitles through the video: where they really were at each look (subtitle time against video time). If they
      *  slide along a straight line, it's a speed difference: speed and shift are worked out from the line, so they stay right after.
      *  If they jump, it's a different cut: just moved, and the line starts over from there */
+    /** does this subtitle fit the whole stretch heard so far with one shift? (A subtitle made for another cut of the episode
+     *  needs different shifts in different parts: that's the one to replace.) Checked in 2.5-minute parts, each one on its own */
+    static final class Fit {
+        Result g = new Result(); int parts = 0; long spread = 0; boolean fits = false, jumps = false;
+        @Override public String toString() { return (fits ? "fits" : jumps ? "jumps" : "unclear") + " (" + g + "; " + parts + " parts agree within " + spread + " ms)"; }
+    }
+    Fit fit(List<long[]> cues, long upToMs) {
+        Fit f = new Fit();
+        f.g = align(cues, 60000);
+        if (!f.g.sure) return f;
+        int first = -1, last = -1;
+        synchronized (lock) { for (int i = 0; i < have.length; i++) if (have[i] != 0) { if (first < 0) first = i; last = i; } }
+        if (first < 0) return f;
+        long end = Math.min(last * 10L, upToMs);
+        for (long a = first * 10L; a + 100000 <= end; a += 150000) {
+            Result w = alignWindow(cues, f.g.ratio, f.g.offsetMs, 10000, a, Math.min(end, a + 150000));
+            if (!w.sure) continue;
+            f.parts++; f.spread = Math.max(f.spread, Math.abs(w.offsetMs - f.g.offsetMs));
+        }
+        f.jumps = f.parts >= 2 && f.spread > 350;
+        f.fits = f.parts >= 2 && f.spread <= 250;
+        return f;
+    }
+
     static final class Tracker {
         final List<double[]> pts = new ArrayList<>();                      // {subtitle ms, video ms}
         int fixes = 0;

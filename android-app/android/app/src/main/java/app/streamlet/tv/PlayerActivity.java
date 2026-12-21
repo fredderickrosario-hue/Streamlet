@@ -2439,6 +2439,9 @@ public class PlayerActivity extends Activity {
        slide (another speed) or jump at a scene change (another cut) are put right about a minute later (SubSync.Tracker) */
     private final SubSync.Tracker syncTrack = new SubSync.Tracker();
     private boolean syncLocked = false;
+    private final java.util.Set<String> syncBad = new java.util.HashSet<>();   // subtitles heard needing different shifts in different parts
+    private boolean syncTrying = false;
+    private long syncSwitchAt = 0;
     private int syncUnsure = 0;
     private int syncLookAt = 0;
     private List<long[]> syncCues = null;
@@ -2462,7 +2465,10 @@ public class PlayerActivity extends Activity {
         if (sync.lastMediaUs >= 0 && player.isPlaying() && Math.abs(lag) > 8000) { AppLog.add("SUBSYNC", "sound times don't match the video (" + lag + " ms): off"); syncUser = true; return; }
         final SubCfg c = selSubCfg();
         if (c == null || !c.shiftable) return;                               // subtitles off, or ones in the video / ASS
-        if (!c.label.equals(syncLabel)) { syncLabel = c.label; syncPass = 0; syncLocked = false; syncState = ""; }   // another subtitle: again (the sound heard so far still counts)
+        if (!c.label.equals(syncLabel)) {
+            if (System.currentTimeMillis() - syncSwitchAt < 5000) return;     // auto-sync is switching to another subtitle right now
+            syncLabel = c.label; syncPass = 0; syncLocked = false; syncState = "";   // another subtitle: again (the sound heard so far still counts)
+        }
         final int heard = sync.seconds();
         if (!syncLocked) {
             if (syncPass >= 3) return;
@@ -2493,7 +2499,7 @@ public class PlayerActivity extends Activity {
     private void syncDone(SubSync.Result r, String label, long centerMs, int heard) {
         if (player == null || syncUser || !label.equals(syncLabel) || r == null) return;
         AppLog.add("SUBSYNC", label + ": " + r + (r.sure ? "" : " - not sure, waiting for more"));
-        if (!r.sure) { syncState = "Auto-sync isn't sure yet: still listening"; return; }
+        if (!r.sure) { syncState = "Auto-sync isn't sure yet: still listening"; if (syncPass >= 2) syncTryOthers(label, "doesn't match the dialogue"); return; }
         syncLocked = true; syncLookAt = heard;
         boolean same = Math.abs(r.offsetMs - subDelayMs) < 200 && r.ratio == subRatio;
         if (!same) { subDelayMs = r.offsetMs; subRatio = r.ratio; }
@@ -2514,6 +2520,62 @@ public class PlayerActivity extends Activity {
                 + ("speed".equals(syncTrack.why) ? ": a speed difference, now speed " + String.format(Locale.US, "%.5f", subRatio) + ", shift " + delayText() : ": moved (a different cut)") + " [" + r + "]");
         syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
         applyDelay();
+        if ("shift".equals(syncTrack.why)) syncTryOthers(label, "jumps (made for another cut)");   // a jump: is another subtitle made for this cut?
+    }
+
+    /* a subtitle that jumps was made for another cut of the episode: the other subtitles in the same language are checked against
+       everything heard so far, and if one fits all of it with one shift (made for this cut), it's switched to quietly */
+    private void syncTryOthers(String label, String why) {
+        if (syncTrying || player == null) return;
+        SubCfg cur = null;
+        for (SubCfg c : subCfgs) if (label.equals(c.label)) cur = c;
+        if (cur == null) return;
+        syncBad.add(cur.url);
+        final String lang = cur.lang == null ? "" : cur.lang.toLowerCase(Locale.US);
+        final List<SubCfg> cands = new ArrayList<>();
+        for (SubCfg c : subCfgs) {
+            String l = c.lang == null ? "" : c.lang.toLowerCase(Locale.US);
+            if (c != cur && c.shiftable && !syncBad.contains(c.url) && (l.equals(lang) || (l.length() >= 2 && lang.length() >= 2 && l.substring(0, 2).equals(lang.substring(0, 2))))) cands.add(c);
+        }
+        if (cands.isEmpty()) { AppLog.add("SUBSYNC", label + " " + why + "; no other subtitle in this language to try"); return; }
+        syncTrying = true;
+        final long pos = player.getCurrentPosition();
+        final int heard = sync.seconds();
+        AppLog.add("SUBSYNC", label + " " + why + ": trying the " + cands.size() + " other one(s)");
+        new Thread(() -> {
+            SubCfg best = null; SubSync.Fit bestF = null; double bestScore = 0;
+            final List<String> bad = new ArrayList<>();
+            for (SubCfg c : cands) {
+                try {
+                    String txt;
+                    synchronized (subText) { txt = subText.get(c.url); }
+                    if (txt == null) { txt = download(c.url); synchronized (subText) { subText.put(c.url, txt); } }
+                    SubSync.Fit f = sync.fit(SubSync.cues(txt), pos);
+                    AppLog.add("SUBSYNC", "  " + c.label + ": " + f);
+                    if (f.jumps) bad.add(c.url);
+                    double score = f.g.conf - (f.g.ratio == 1.0 ? 0 : 0.5);       // one that needs no speed fix, all else equal
+                    if (f.fits && score > bestScore) { best = c; bestF = f; bestScore = score; }
+                } catch (Throwable e) { AppLog.add("SUBSYNC", "  " + c.label + ": couldn't check (" + e.getClass().getSimpleName() + ")"); }
+            }
+            final SubCfg pick = best; final SubSync.Fit pf = bestF;
+            runOnUiThread(() -> { syncTrying = false; syncBad.addAll(bad); if (pick != null) syncSwitch(pick, pf, pos, heard); });
+        }).start();
+    }
+    private void syncSwitch(SubCfg c, SubSync.Fit f, long pos, int heard) {
+        if (player == null || syncUser) return;
+        TrackRef want = null;
+        for (TrackRef t : tracksOf(C.TRACK_TYPE_TEXT)) { if (c.label.equals(t.g.getTrackFormat(t.idx).label)) want = t; }
+        if (want == null) return;
+        syncSwitchAt = System.currentTimeMillis();
+        syncLabel = c.label; syncPass = 3; syncLocked = true; syncLookAt = heard;
+        subDelayMs = f.g.offsetMs; subRatio = f.g.ratio;
+        syncTrack.lock(pos - heard * 500L, subRatio, subDelayMs);
+        TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
+        b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+        b.setOverrideForType(new TrackSelectionOverride(want.g.getMediaTrackGroup(), want.idx));
+        player.setTrackSelectionParameters(b.build());
+        syncState = "Auto-sync switched to " + c.label + ", made for this version of the video (" + delayText() + ")";
+        AppLog.add("SUBSYNC", "switched to " + c.label + " (it fits everything heard with one shift: " + delayText() + (subRatio == 1.0 ? "" : ", speed " + String.format(Locale.US, "%.4f", subRatio)) + ")");
     }
 
     /* the sound on its way to the speakers: a copy of what's heard goes to the auto-sync (read only, the sound isn't changed).
@@ -2568,6 +2630,7 @@ public class PlayerActivity extends Activity {
     private void ownDraw(boolean force) {
         if (player == null || view == null || view.getSubtitleView() == null) return;
         SubCfg c = selSubCfg();
+        if (c != null && syncLabel != null && !c.label.equals(syncLabel) && System.currentTimeMillis() - syncSwitchAt < 2000) return;   // auto-sync is switching subtitles: a moment
         boolean mine = c != null && c.shiftable;
         if (mine && !c.url.equals(ownFor)) { ownLoad(c); mine = false; }
         if (mine && (ownCues == null || ownCues.isEmpty())) mine = false;    // couldn't read it: the player draws it
