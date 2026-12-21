@@ -69,6 +69,10 @@ import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.ForwardingAudioSink;
+import androidx.media3.extractor.text.CuesWithTiming;
+import androidx.media3.extractor.text.SubtitleParser;
+import androidx.media3.extractor.text.subrip.SubripParser;
+import androidx.media3.extractor.text.webvtt.WebvttParser;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
@@ -174,7 +178,9 @@ public class PlayerActivity extends Activity {
     private boolean subFlat = false;
     private final Player.Listener flatCues = new Player.Listener() {
         @Override public void onCues(CueGroup cg) {
-            if (!subFlat || view == null || view.getSubtitleView() == null) return;
+            if (view == null || view.getSubtitleView() == null) return;
+            if (ownOn) { view.getSubtitleView().setCues(ownShown); return; }   // the app draws these subtitles itself (at the synced times)
+            if (!subFlat) return;
             List<Cue> out = new ArrayList<>();
             for (Cue c : cg.cues) out.add(c.buildUpon().setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET).setLineAnchor(Cue.TYPE_UNSET)
                     .setPosition(Cue.DIMEN_UNSET).setPositionAnchor(Cue.TYPE_UNSET).setSize(Cue.DIMEN_UNSET)
@@ -482,6 +488,7 @@ public class PlayerActivity extends Activity {
         player.play();
         handler.postDelayed(ticker, 5000);
         handler.post(uiTick);
+        handler.post(ownTick);
         controls.setVisibility(View.GONE); controls.setAlpha(0f); controlsOn = false;           // the video starts clean: no controls until you press OK or tap
     }
 
@@ -2320,6 +2327,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void markDelay() {
+        if (ownOn) { applyDelay(); return; }                                // drawn by the app: shows at once, nothing to wait for
         delayDirty = true;
         handler.removeCallbacks(delayRun);
         handler.postDelayed(delayRun, 1200);
@@ -2491,8 +2499,7 @@ public class PlayerActivity extends Activity {
         syncTrack.lock(centerMs, subRatio, subDelayMs);
         syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
         if (same) return;
-        applyDelay();
-        flash("Subtitles synced to the dialogue (" + delayText() + ")", 2500);
+        applyDelay();                                                       // quietly: the app draws the subtitles, nothing reloads
     }
     /** a look at the last 3 minutes while following */
     private void syncFollow(SubSync.Result r, String label, long centerMs, double ratio0, long delay0) {
@@ -2506,7 +2513,6 @@ public class PlayerActivity extends Activity {
                 + ("speed".equals(syncTrack.why) ? ": a speed difference, now speed " + String.format(Locale.US, "%.5f", subRatio) + ", shift " + delayText() : ": moved (a different cut)") + " [" + r + "]");
         syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
         applyDelay();
-        flash("Subtitles re-synced (" + delayText() + ")", 2000);
     }
 
     /* the sound on its way to the speakers: a copy of what's heard goes to the auto-sync (read only, the sound isn't changed).
@@ -2527,7 +2533,74 @@ public class PlayerActivity extends Activity {
         @Override public void flush() { try { s.flush(); } catch (Throwable ignored) { } lastB = null; lastT = Long.MIN_VALUE; super.flush(); }
     }
 
+    /* ---- subtitles from the subtitle addons (SRT / WebVTT) drawn by the app itself: read with the player's own readers (same look),
+       shown at the synced time (shift and speed). A change of sync, by hand or by auto-sync, shows at once: no reloading the video ---- */
+    private List<CuesWithTiming> ownCues = null;
+    private long[] ownStarts = new long[0];
+    private String ownFor = null, ownLoading = null;
+    private List<Cue> ownShown = new ArrayList<>();
+    private List<CuesWithTiming> ownActive = new ArrayList<>();
+    private boolean ownOn = false;
+    private final Runnable ownTick = new Runnable() { @Override public void run() { if (player == null) return; ownDraw(false); handler.postDelayed(this, 50); } };
+    private void ownLoad(final SubCfg c) {
+        if (c.url.equals(ownLoading)) return;
+        ownLoading = c.url;
+        new Thread(() -> {
+            List<CuesWithTiming> out = new ArrayList<>();
+            try {
+                String txt;
+                synchronized (subText) { txt = subText.get(c.url); }
+                if (txt == null) { txt = download(c.url); synchronized (subText) { subText.put(c.url, txt); } }
+                SubtitleParser p = c.vtt ? new WebvttParser() : new SubripParser();
+                p.parse(txt.getBytes("UTF-8"), SubtitleParser.OutputOptions.allCues(), out::add);
+                java.util.Collections.sort(out, (a, b) -> Long.compare(a.startTimeUs, b.startTimeUs));
+            } catch (Throwable e) { AppLog.add("SUBS", "couldn't read " + c.label + " for drawing (" + e.getClass().getSimpleName() + "): the player shows it"); out.clear(); }
+            runOnUiThread(() -> {
+                if (!c.url.equals(ownLoading)) return;
+                ownCues = out; ownFor = c.url;
+                long[] st = new long[out.size()]; for (int i = 0; i < st.length; i++) st[i] = out.get(i).startTimeUs; ownStarts = st;
+                ownDraw(true);
+            });
+        }).start();
+    }
+    /** what should be on screen now: the subtitle's own time = (video time - shift) / speed */
+    private void ownDraw(boolean force) {
+        if (player == null || view == null || view.getSubtitleView() == null) return;
+        SubCfg c = selSubCfg();
+        boolean mine = c != null && c.shiftable;
+        if (mine && !c.url.equals(ownFor)) { ownLoad(c); mine = false; }
+        if (mine && (ownCues == null || ownCues.isEmpty())) mine = false;    // couldn't read it: the player draws it
+        if (!mine) {
+            if (ownOn) { ownOn = false; ownActive = new ArrayList<>(); view.getSubtitleView().setCues(player.getCurrentCues().cues); }   // back to the player's own
+            return;
+        }
+        long sUs = Math.round((player.getCurrentPosition() - subDelayMs) / subRatio * 1000.0);
+        List<CuesWithTiming> act = new ArrayList<>();
+        int lo = 0, hi = ownStarts.length - 1, at = -1;
+        while (lo <= hi) { int m = (lo + hi) >>> 1; if (ownStarts[m] <= sUs) { at = m; lo = m + 1; } else hi = m - 1; }
+        for (int i = at; i >= 0 && ownStarts[i] > sUs - 60_000_000L; i--) {
+            CuesWithTiming w = ownCues.get(i);
+            if (w.endTimeUs == C.TIME_UNSET || w.endTimeUs > sUs) act.add(0, w);
+        }
+        if (!force && ownOn && act.equals(ownActive)) return;
+        ownActive = act;
+        List<Cue> out = new ArrayList<>();
+        for (CuesWithTiming w : act) for (Cue q : w.cues) out.add(subFlat ? q.buildUpon().setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET).setLineAnchor(Cue.TYPE_UNSET)
+                .setPosition(Cue.DIMEN_UNSET).setPositionAnchor(Cue.TYPE_UNSET).setSize(Cue.DIMEN_UNSET)
+                .setTextAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setVerticalType(Cue.TYPE_UNSET).build() : q);
+        ownShown = out; ownOn = true;
+        view.getSubtitleView().setCues(out);
+    }
+
     private void applyDelay() {
+        if (player == null) return;
+        SubCfg sel = selSubCfg();
+        if (sel != null && sel.shiftable && sel.url.equals(ownFor) && ownCues != null && !ownCues.isEmpty()) { delayDirty = false; handler.removeCallbacks(delayRun); ownDraw(true); return; }   // drawn by the app: at once
+        if (sel != null && sel.shiftable && !sel.url.equals(ownFor)) { delayDirty = false; handler.removeCallbacks(delayRun); ownLoad(sel); return; }   // being read: it'll show synced
+        applyDelayReload();
+    }
+    /** the old way, for subtitles the app couldn't read itself: the files shifted and the video reloaded */
+    private void applyDelayReload() {
         delayDirty = false;
         handler.removeCallbacks(delayRun);
         if (player == null || subCfgs.isEmpty()) return;
