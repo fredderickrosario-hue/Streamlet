@@ -135,7 +135,7 @@ final class SubSync {
         double[] P = zPrefix(E, H, n, 0, n);
         if (P == null) return r;
         int M = (int) (maxOffMs / 10);
-        search(r, cues, RATIOS, -M, M, -M, M, P, H, n, 0, n);
+        search(r, cues, RATIOS, -M, M, -M, M, Integer.MIN_VALUE, P, H, n, 0, n);
         r.sure = r.lines >= 20 && r.conf >= 5.5 && r.margin <= 0.8;
         return r;
     }
@@ -147,18 +147,21 @@ final class SubSync {
         synchronized (lock) { n = e.length; E = e.clone(); H = have.clone(); }
         Result r = new Result();
         int from = (int) Math.max(0, fromMs / 10), to = (int) Math.min(n, toMs / 10);
-        if (n == 0 || to - from < 6000) return r;
+        if (n == 0 || to - from < 4500) return r;
         int heard = 0; for (int i = from; i < to; i++) if (H[i] != 0) heard++;
-        if (heard < 12000) return r;                                         // at least 2 minutes of it heard
+        if (heard < Math.max(4500, (to - from) * 3 / 4)) return r;           // most of the window heard (not skipped past)
         double[] P = zPrefix(E, H, n, from, to);
         if (P == null) return r;
+        List<long[]> near = new ArrayList<>();                               // only the lines that can land in the window (TV processors are slow)
+        for (long[] q : cues) { double t = q[0] * ratio + aroundMs; if (t > fromMs - 75000 && t < toMs + 75000) near.add(q); }
+        cues = near;
         int c = (int) (aroundMs / 10), R = (int) (rangeMs / 10), W = 6000;     // judged against every shift within a minute, picked close by
-        search(r, cues, new double[]{ratio}, c - W, c + W, c - R, c + R, P, H, n, from, to);
-        r.sure = r.lines >= 15 && r.conf >= 5.0 && r.margin <= 0.75;
+        search(r, cues, new double[]{ratio}, c - W, c + W, c - R, c + R, c, P, H, n, from, to);   // a jump inside the window shows as two peaks: the old place doesn't count against the new
+        r.sure = r.lines >= 12 && r.conf >= 4.0 && r.margin <= 0.8;          // looser than the first look: a move also needs the next look to agree
         return r;
     }
 
-    private void search(Result r, List<long[]> cues, double[] ratios, int oFrom, int oTo, int pFrom, int pTo, double[] P, byte[] H, int n, int from, int to) {
+    private void search(Result r, List<long[]> cues, double[] ratios, int oFrom, int oTo, int pFrom, int pTo, int skip, double[] P, byte[] H, int n, int from, int to) {
         double bestAll = -1e18; int bestOff = 0; double bestRatio = 1; double[] bestS = null;
         for (double ratio : ratios) {
             int m = cues.size(); int[] A = new int[m], B = new int[m];
@@ -180,7 +183,7 @@ final class SubSync {
         int at = bestOff - oFrom;
         double mu = 0, var = 0; for (double s : bestS) mu += s; mu /= bestS.length; for (double s : bestS) var += (s - mu) * (s - mu);
         double sdS = Math.sqrt(var / bestS.length), top = bestS[at], second = -1e18;
-        for (int i = 0; i < bestS.length; i++) if (Math.abs(i - at) > 150 && bestS[i] > second) second = bestS[i];
+        for (int i = 0; i < bestS.length; i++) if (Math.abs(i - at) > 150 && (skip == Integer.MIN_VALUE || Math.abs(i + oFrom - skip) > 30) && bestS[i] > second) second = bestS[i];
         int lines = 0;
         for (long[] c : cues) { int a = (int) Math.round(c[0] * bestRatio / 10.0) + bestOff; if (a >= from && a < to && a < n && a >= 0 && H[a] != 0) lines++; }
         r.offsetMs = bestOff * 10L; r.ratio = bestRatio; r.lines = lines;
@@ -195,14 +198,19 @@ final class SubSync {
         final List<double[]> pts = new ArrayList<>();                      // {subtitle ms, video ms}
         int fixes = 0;
         String why = "";
-        void lock(long centerVideoMs, double ratio, long delay) { pts.clear(); pts.add(new double[]{(centerVideoMs - delay) / ratio, centerVideoMs}); }
-        /** a sure look around centerVideoMs found the subtitles need foundDelay (at the current speed): {speed, shift} to use now, or null */
+        private long pendDelay = Long.MIN_VALUE;                            // a move seen once: done when the next look agrees
+        void lock(long centerVideoMs, double ratio, long delay) { pts.clear(); pendDelay = Long.MIN_VALUE; pts.add(new double[]{(centerVideoMs - delay) / ratio, centerVideoMs}); }
+        /** a sure look around centerVideoMs found the subtitles need foundDelay (at the current speed): {speed, shift} to use now, or null.
+         *  A move is made once two looks in a row agree on it, so one odd look never moves anything */
         double[] look(long centerVideoMs, long foundDelay, double ratio, long curDelay) {
-            pts.add(new double[]{(centerVideoMs - foundDelay) / ratio, centerVideoMs});
-            while (pts.size() > 10) pts.remove(0);
-            if (Math.abs(foundDelay - curDelay) < 300 || fixes >= 12) { why = ""; return null; }
+            double[] pt = {(centerVideoMs - foundDelay) / ratio, centerVideoMs};
+            if (Math.abs(foundDelay - curDelay) < 300) { pendDelay = Long.MIN_VALUE; pts.add(pt); trim(); why = ""; return null; }
+            if (pendDelay == Long.MIN_VALUE || Math.abs(foundDelay - pendDelay) > 250) { pendDelay = foundDelay; why = "seen once"; return null; }
+            pendDelay = Long.MIN_VALUE;
+            pts.add(pt); trim();
+            if (fixes >= 16) { why = ""; return null; }
             fixes++;
-            if (pts.size() >= 3) {
+            if (pts.size() >= 4) {
                 int k = pts.size(); double ms = 0, mv = 0;
                 for (double[] p : pts) { ms += p[0]; mv += p[1]; }
                 ms /= k; mv /= k;
@@ -211,11 +219,12 @@ final class SubSync {
                 double a = var > 0 ? cov / var : ratio, b = mv - a * ms, worst = 0;
                 for (double[] p : pts) worst = Math.max(worst, Math.abs(a * p[0] + b - p[1]));
                 double span = pts.get(k - 1)[0] - pts.get(0)[0];
-                if (span >= 300000 && worst <= 200 && Math.abs(a / ratio - 1) < 0.006) { why = "speed"; return new double[]{a, b}; }
-                if (worst > 200) { double[] last = pts.get(k - 1); pts.clear(); pts.add(last); }   // a jump: the line starts over
+                if (span >= 300000 && worst <= 220 && Math.abs(a / ratio - 1) < 0.006) { why = "speed"; return new double[]{a, b}; }
+                if (worst > 220) { double[] last = pts.get(k - 1); pts.clear(); pts.add(last); }   // a jump: the line starts over
             }
             why = "shift";
             return new double[]{ratio, foundDelay};
         }
+        private void trim() { while (pts.size() > 24) pts.remove(0); }
     }
 }

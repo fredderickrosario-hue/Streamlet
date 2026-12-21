@@ -2435,10 +2435,11 @@ public class PlayerActivity extends Activity {
         return syncState;
     }
     /* first a look over everything heard (2.5 min in; again at 7 and 15 min if it wasn't sure). Once it's sure, it keeps following:
-       every 90 s of sound, the last 3 minutes are checked, so subtitles that slowly slide (another speed) or jump at the ad breaks
-       (another cut) are put right as the video goes (SubSync.Tracker) */
+       every 20 s of sound, the last 75 s are checked; two looks in a row have to agree before anything moves. Subtitles that slowly
+       slide (another speed) or jump at a scene change (another cut) are put right about a minute later (SubSync.Tracker) */
     private final SubSync.Tracker syncTrack = new SubSync.Tracker();
     private boolean syncLocked = false;
+    private int syncUnsure = 0;
     private int syncLookAt = 0;
     private List<long[]> syncCues = null;
     private String syncCuesFor = null;
@@ -2478,9 +2479,9 @@ public class PlayerActivity extends Activity {
             }).start();
             return;
         }
-        if (heard - syncLookAt < 90) return;                                // following: every 90 s of sound
+        if (heard - syncLookAt < 20) return;                                // following: every 20 s of sound, the last 75 s
         syncLookAt = heard; syncBusy = true;
-        final long from = Math.max(0, pos - 180000), ratio0 = Double.doubleToLongBits(subRatio), delay0 = subDelayMs;
+        final long from = Math.max(0, pos - 75000), ratio0 = Double.doubleToLongBits(subRatio), delay0 = subDelayMs;
         new Thread(() -> {
             SubSync.Result r = null;
             try { r = sync.alignWindow(syncCuesOf(c), Double.longBitsToDouble(ratio0), delay0, 10000, from, pos); } catch (Throwable e) { AppLog.add("SUBSYNC", "failed: " + e.getClass().getSimpleName()); }
@@ -2505,9 +2506,9 @@ public class PlayerActivity extends Activity {
     private void syncFollow(SubSync.Result r, String label, long centerMs, double ratio0, long delay0) {
         if (player == null || syncUser || !label.equals(syncLabel) || r == null || !syncLocked) return;
         if (subDelayMs != delay0 || subRatio != ratio0) return;             // changed meanwhile
-        if (!r.sure) { AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: not sure (" + r + ")"); return; }
+        if (!r.sure) { if (++syncUnsure % 6 == 1) AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: not sure (" + r + ")"); return; }
         double[] m = syncTrack.look(centerMs, r.offsetMs, ratio0, delay0);
-        if (m == null) return;
+        if (m == null) { if ("seen once".equals(syncTrack.why)) AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: they look moved to " + String.format(Locale.US, "%+.2f s", r.offsetMs / 1000.0) + ", checking again [" + r + "]"); return; }
         subRatio = Math.round(m[0] * 100000) / 100000.0; subDelayMs = Math.round(m[1]);
         AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: they slid to " + String.format(Locale.US, "%+.2f s", r.offsetMs / 1000.0)
                 + ("speed".equals(syncTrack.why) ? ": a speed difference, now speed " + String.format(Locale.US, "%.5f", subRatio) + ", shift " + delayText() : ": moved (a different cut)") + " [" + r + "]");
