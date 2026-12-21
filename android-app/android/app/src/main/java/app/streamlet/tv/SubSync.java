@@ -80,6 +80,8 @@ final class SubSync {
         }
         cnt = 0;
     }
+    /** where the sound it has heard starts (video ms), -1 if none */
+    long heardFromMs() { synchronized (lock) { for (int i = 0; i < have.length; i++) if (have[i] != 0) return i * 10L; } return -1; }
     /** how much sound it has heard, in seconds */
     int seconds() { synchronized (lock) { return filled / 100; } }
 
@@ -119,7 +121,7 @@ final class SubSync {
             double v = E[i] - (ps[b] - ps[a]) / Math.max(1, c);
             z[i] = v; sum += v; sq += v * v; k++;
         }
-        if (k < 3000) return null;
+        if (k < 1500) return null;
         double mean = sum / k, sd = Math.sqrt(Math.max(1e-9, sq / k - mean * mean));
         double[] P = new double[n + 1];
         for (int i = 0; i < n; i++) { double v = H[i] != 0 && i >= from && i < to ? Math.max(-3, Math.min(3, (z[i] - mean) / sd)) : 0; P[i + 1] = P[i] + v; }
@@ -147,9 +149,9 @@ final class SubSync {
         synchronized (lock) { n = e.length; E = e.clone(); H = have.clone(); }
         Result r = new Result();
         int from = (int) Math.max(0, fromMs / 10), to = (int) Math.min(n, toMs / 10);
-        if (n == 0 || to - from < 4500) return r;
+        if (n == 0 || to - from < 2000) return r;
         int heard = 0; for (int i = from; i < to; i++) if (H[i] != 0) heard++;
-        if (heard < Math.max(4500, (to - from) * 3 / 4)) return r;           // most of the window heard (not skipped past)
+        if (heard < Math.max(2000, (to - from) * 3 / 4)) return r;           // most of the window heard (not skipped past)
         double[] P = zPrefix(E, H, n, from, to);
         if (P == null) return r;
         List<long[]> near = new ArrayList<>();                               // only the lines that can land in the window (TV processors are slow)

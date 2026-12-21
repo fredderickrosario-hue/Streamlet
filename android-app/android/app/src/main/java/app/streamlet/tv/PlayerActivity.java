@@ -2442,7 +2442,9 @@ public class PlayerActivity extends Activity {
     private final java.util.Set<String> syncBad = new java.util.HashSet<>();   // subtitles heard needing different shifts in different parts
     private boolean syncTrying = false;
     private long syncSwitchAt = 0;
-    private int syncUnsure = 0;
+    private int syncUnsure = 0, syncEarlyAt = 0;
+    private long syncEarlyPrev = Long.MIN_VALUE;
+    private boolean syncApplied = false;                                   // auto-sync moved the subtitles (that isn't kept for the next episode)
     private int syncLookAt = 0;
     private List<long[]> syncCues = null;
     private String syncCuesFor = null;
@@ -2467,9 +2469,25 @@ public class PlayerActivity extends Activity {
         if (c == null || !c.shiftable) return;                               // subtitles off, or ones in the video / ASS
         if (!c.label.equals(syncLabel)) {
             if (System.currentTimeMillis() - syncSwitchAt < 5000) return;     // auto-sync is switching to another subtitle right now
-            syncLabel = c.label; syncPass = 0; syncLocked = false; syncState = "";   // another subtitle: again (the sound heard so far still counts)
+            syncLabel = c.label; syncPass = 0; syncLocked = false; syncState = ""; syncEarlyAt = 0; syncEarlyPrev = Long.MIN_VALUE;   // another subtitle: again (the sound heard so far still counts)
         }
         final int heard = sync.seconds();
+        if (!syncLocked && heard < 150 && syncPass == 0) {                  // early: from 30 s of sound, every 15 s, shifts within 8 s of the usual place; two looks in a row must agree
+            if (heard < 30 || heard - syncEarlyAt < 15) { syncState = "Auto-sync is listening to the dialogue"; return; }
+            syncEarlyAt = heard; syncBusy = true;
+            final long from = Math.max(0, sync.heardFromMs()), saved = subDelayMs;
+            new Thread(() -> {
+                SubSync.Result r = null;
+                try {
+                    List<long[]> cues = syncCuesOf(c);
+                    r = sync.alignWindow(cues, 1.0, 0, 8000, from, pos);
+                    if (Math.abs(saved) > 6000) { SubSync.Result r2 = sync.alignWindow(cues, 1.0, saved, 8000, from, pos); if (r2.sure && (!r.sure || r2.conf > r.conf)) r = r2; }
+                } catch (Throwable e) { AppLog.add("SUBSYNC", "failed: " + e.getClass().getSimpleName()); }
+                final SubSync.Result res = r;
+                runOnUiThread(() -> { syncBusy = false; syncEarly(res, c.label, (from + pos) / 2, heard); });
+            }).start();
+            return;
+        }
         if (!syncLocked) {
             if (syncPass >= 3) return;
             int need = syncPass == 0 ? 150 : syncPass == 1 ? 420 : 900;
@@ -2495,6 +2513,15 @@ public class PlayerActivity extends Activity {
             runOnUiThread(() -> { syncBusy = false; syncFollow(res, c.label, (from + pos) / 2, Double.longBitsToDouble(ratio0), delay0); });
         }).start();
     }
+    /** an early look's answer: two in a row at the same place and it's locked on */
+    private void syncEarly(SubSync.Result r, String label, long centerMs, int heard) {
+        if (player == null || syncUser || !label.equals(syncLabel) || r == null || syncLocked) return;
+        if (!r.sure) { syncEarlyPrev = Long.MIN_VALUE; return; }
+        if (syncEarlyPrev == Long.MIN_VALUE || Math.abs(r.offsetMs - syncEarlyPrev) > 150) { syncEarlyPrev = r.offsetMs; return; }
+        AppLog.add("SUBSYNC", "early look, " + heard + " s heard: " + r);
+        r.ratio = 1.0;
+        syncDone(r, label, centerMs, heard);
+    }
     /** the first look's answer */
     private void syncDone(SubSync.Result r, String label, long centerMs, int heard) {
         if (player == null || syncUser || !label.equals(syncLabel) || r == null) return;
@@ -2502,7 +2529,7 @@ public class PlayerActivity extends Activity {
         if (!r.sure) { syncState = "Auto-sync isn't sure yet: still listening"; if (syncPass >= 2) syncTryOthers(label, "doesn't match the dialogue"); return; }
         syncLocked = true; syncLookAt = heard;
         boolean same = Math.abs(r.offsetMs - subDelayMs) < 200 && r.ratio == subRatio;
-        if (!same) { subDelayMs = r.offsetMs; subRatio = r.ratio; }
+        if (!same) { subDelayMs = r.offsetMs; subRatio = r.ratio; syncApplied = true; }
         syncTrack.lock(centerMs, subRatio, subDelayMs);
         syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
         if (same) return;
@@ -2515,7 +2542,7 @@ public class PlayerActivity extends Activity {
         if (!r.sure) { if (++syncUnsure % 6 == 1) AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: not sure (" + r + ")"); return; }
         double[] m = syncTrack.look(centerMs, r.offsetMs, ratio0, delay0);
         if (m == null) { if ("seen once".equals(syncTrack.why)) AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: they look moved to " + String.format(Locale.US, "%+.2f s", r.offsetMs / 1000.0) + ", checking again [" + r + "]"); return; }
-        subRatio = Math.round(m[0] * 100000) / 100000.0; subDelayMs = Math.round(m[1]);
+        subRatio = Math.round(m[0] * 100000) / 100000.0; subDelayMs = Math.round(m[1]); syncApplied = true;
         AppLog.add("SUBSYNC", "check at " + centerMs / 60000 + " min: they slid to " + String.format(Locale.US, "%+.2f s", r.offsetMs / 1000.0)
                 + ("speed".equals(syncTrack.why) ? ": a speed difference, now speed " + String.format(Locale.US, "%.5f", subRatio) + ", shift " + delayText() : ": moved (a different cut)") + " [" + r + "]");
         syncState = "Auto-sync is following the dialogue (" + delayText() + (subRatio == 1.0 ? "" : ", speed fixed") + ")";
@@ -2568,7 +2595,7 @@ public class PlayerActivity extends Activity {
         if (want == null) return;
         syncSwitchAt = System.currentTimeMillis();
         syncLabel = c.label; syncPass = 3; syncLocked = true; syncLookAt = heard;
-        subDelayMs = f.g.offsetMs; subRatio = f.g.ratio;
+        subDelayMs = f.g.offsetMs; subRatio = f.g.ratio; syncApplied = true;
         syncTrack.lock(pos - heard * 500L, subRatio, subDelayMs);
         TrackSelectionParameters.Builder b = player.getTrackSelectionParameters().buildUpon();
         b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
@@ -2815,7 +2842,7 @@ public class PlayerActivity extends Activity {
         handler.removeCallbacks(tick);
         snapshot();
         reported = true;
-        ExoPlayerPlugin.subDelay = subDelayMs;
+        ExoPlayerPlugin.subDelay = syncApplied && !syncUser ? 0 : subDelayMs;   // auto-sync's shift was for this subtitle: the next episode starts clean
         ExoPlayerPlugin.altUsed = altAt; ExoPlayerPlugin.usedUrl = streamUrl; ExoPlayerPlugin.langPicked = langPicked;
         ExoPlayerPlugin.failed(lastPos, lastDur, next, errCode != null ? String.valueOf(errCode.getText()) : "");
         finish();
@@ -2826,7 +2853,7 @@ public class PlayerActivity extends Activity {
         snapshot();
         reported = true;
         wnSync(ended);
-        ExoPlayerPlugin.subDelay = subDelayMs;
+        ExoPlayerPlugin.subDelay = syncApplied && !syncUser ? 0 : subDelayMs;   // auto-sync's shift was for this subtitle: the next episode starts clean
         boolean pick = ExoPlayerPlugin.pickEpisode >= 0;
         ExoPlayerPlugin.touched = touched;
         boolean went = ExoPlayerPlugin.autoNext && !pick && startQueued();      // the next episode was prepared: it starts now, without the app
