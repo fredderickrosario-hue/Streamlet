@@ -103,6 +103,38 @@ final class SubSync {
     }
     private static long ms(Matcher m) { return ((m.group(1) == null ? 0 : Long.parseLong(m.group(1))) * 3600 + Long.parseLong(m.group(2)) * 60 + Long.parseLong(m.group(3))) * 1000 + Long.parseLong(m.group(4)); }
 
+    /** the lines with their words (for "is anyone still talking in the credits?") */
+    static final class Line { final long a, b; final String text; Line(long a, long b, String t) { this.a = a; this.b = b; this.text = t; } }
+    static List<Line> lines(String text) {
+        List<Line> out = new ArrayList<>();
+        if (text == null) return out;
+        for (String block : text.split("\r?\n[ \t]*\r?\n")) {
+            String[] ls = block.split("\r?\n");
+            for (int i = 0; i < ls.length; i++) {
+                int k = ls[i].indexOf("-->");
+                if (k < 0) continue;
+                Matcher a = TS.matcher(ls[i].substring(0, k)), b = TS.matcher(ls[i].substring(k + 3));
+                if (!a.find() || !b.find()) break;
+                StringBuilder t = new StringBuilder();
+                for (int j = i + 1; j < ls.length; j++) t.append(t.length() > 0 ? " " : "").append(ls[j].trim());
+                out.add(new Line(ms(a), ms(b), t.toString().replaceAll("<[^>]*>|\\{[^}]*\\}", "").trim()));
+                break;
+            }
+        }
+        return out;
+    }
+    private static final Pattern JUNK = Pattern.compile("subtit|caption|synced|sync by|sync &|correct(ed|ions) by|resync|opensubtitles|addic7ed|podnapisi|subscene|\\byts\\b|www\\.|https?:|\\.(com|org|net|tv)\\b|ripped by|encoded by|transcript|advertis|become (a )?vip|support us|provided by|downloaded from|translat(ed|ion) by|sous-titr|subt\u00edtul|subtitul");
+    /** someone talking (not a subtitle credit, an ad, a song or a sound like [laughs]) */
+    static boolean talk(String t) {
+        if (t == null || t.isEmpty()) return false;
+        if (JUNK.matcher(t.toLowerCase(java.util.Locale.ROOT)).find()) return false;
+        if (t.indexOf('\u266A') >= 0 || t.indexOf('\u266B') >= 0 || t.startsWith("#")) return false;   // songs: the theme over the credits
+        String w = t.replaceAll("[\\[(][^\\])]*[\\])]", "").replaceAll("[^\\p{L}\\p{N}]", "");   // what's left once [laughs] / (music) are out
+        return w.length() >= 2;
+    }
+    /** where the last line someone says ends (subtitle ms), -1 if none */
+    static long lastTalk(List<Line> ls) { long e = -1; for (Line l : ls) if (talk(l.text)) e = Math.max(e, l.b); return e; }
+
     static final class Result {
         long offsetMs; double ratio = 1; double conf; double margin; int lines; boolean sure;
         @Override public String toString() { return String.format(java.util.Locale.US, "%+.2f s%s, confidence %.1f, margin %.2f, %d lines heard", offsetMs / 1000.0, ratio == 1 ? "" : String.format(java.util.Locale.US, ", speed %.4f", ratio), conf, margin, lines); }

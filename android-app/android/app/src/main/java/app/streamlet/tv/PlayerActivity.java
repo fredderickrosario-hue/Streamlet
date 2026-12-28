@@ -291,6 +291,7 @@ public class PlayerActivity extends Activity {
             ExoPlayerPlugin.progress(lastPos, lastDur);
             probeTick();
             syncTick();
+            talkLoad();
             handler.postDelayed(this, 5000);
         }
     };
@@ -1359,6 +1360,7 @@ public class PlayerActivity extends Activity {
         long d = player.getDuration(); if (d == C.TIME_UNSET || d <= 0) return;
         boolean credits = segOutro != null ? cp >= segOutro[0] - 5000 && cp < segOutro[1] - 1500 : isEpisode && cp > 60000 && d - cp <= 30000;   // the card comes 5 s before the credits
         if (!credits || (autoSkipOn && segOutro != null && !creditsDismissed)) return;   // credits about to be skipped: the card comes at the end
+        if (cp < talkEnd()) return;                                         // a scene still going in the credits: the card waits for its last line
         showNext(true);
     }
 
@@ -1376,7 +1378,7 @@ public class PlayerActivity extends Activity {
                 segMode = 0; segTarget = 0; segBtn.setVisibility(View.GONE); return;
             }
         }
-        if (autoSkipOn && player != null && !errOn && !nextOn && !creditsDismissed && segOutro != null && cp >= segOutro[0] && cp < segOutro[1] - 1500) {
+        if (autoSkipOn && player != null && !errOn && !nextOn && !creditsDismissed && segOutro != null && cp >= Math.max(segOutro[0], talkEnd()) && cp < segOutro[1] - 1500) {   // a scene in the credits plays first
             creditsDismissed = true;                         // credits skipped once; a bonus scene after them plays, then the next-episode card comes up at the end
             long d = player.getDuration();
             player.seekTo(d > 0 && segOutro[1] >= d - 3000 ? d : segOutro[1]); flash("Credits skipped");
@@ -2920,10 +2922,43 @@ public class PlayerActivity extends Activity {
     /** the video ended: offer the next episode (starts by itself in a few seconds) or just leave */
     private void onEnded() {
         if (nextTitle.isEmpty() || nextLayer == null || nextRefused) { finishWith(true); return; }   // "Not now" during the credits: back to the show
+        if (watchCredits && autoNextOn) { ExoPlayerPlugin.autoNext = true; finishWith(true); return; }   // "Watch credits": now the next episode
         if (nextOn) { nextInCredits = false; return; }                     // the card from the credits keeps counting
         showNext(false);
     }
     private boolean nextInCredits = false, nextRefused = false;
+    private boolean watchCredits = false;                                  // "Watch credits": the credits play to the end, then the next episode
+    /* someone still talking in the credits (a scene during or after them, read from the subtitle file, shown or not): the
+       next-episode card and the credits skip wait until the last line is said */
+    private long talkEndSub = -2;                                         // subtitle ms; -2 not read yet, -1 none
+    private String talkFor = null;
+    private boolean talkLoading = false;
+    private void talkLoad() {
+        if (talkLoading || talkEndSub != -2 || subCfgs.isEmpty() || !isEpisode) return;
+        SubCfg pick = selSubCfg();
+        if (pick == null || !pick.shiftable) for (SubCfg c : subCfgs) if (c.shiftable) { pick = c; break; }
+        if (pick == null) { talkEndSub = -1; return; }
+        talkLoading = true;
+        final SubCfg c = pick;
+        new Thread(() -> {
+            long end = -1;
+            try {
+                String txt;
+                synchronized (subText) { txt = subText.get(c.url); }
+                if (txt == null) { txt = download(c.url); synchronized (subText) { subText.put(c.url, txt); } }
+                end = SubSync.lastTalk(SubSync.lines(txt));
+            } catch (Throwable ignored) { }
+            final long e = end;
+            runOnUiThread(() -> { talkLoading = false; talkEndSub = e; talkFor = c.url; });
+        }).start();
+    }
+    /** video time when the last line is done (+1.5 s), or -1 */
+    private long talkEnd() {
+        if (talkEndSub < 0) return -1;
+        SubCfg sel = selSubCfg();
+        long v = sel != null && sel.url.equals(talkFor) ? Math.round(talkEndSub * subRatio) + subDelayMs : talkEndSub;   // at the synced time when it's the one shown
+        return v + 1500;
+    }
     /** the next-episode card: starts by itself after a countdown. In the credits the video keeps playing behind it */
     private void showNext(boolean inCredits) {
         if (nextOn) return;
@@ -2944,7 +2979,7 @@ public class PlayerActivity extends Activity {
         cb.setCornerRadius(dp(18)); cb.setStroke(dp(1), 0x26FFFFFF);
         card.setBackground(cb);
         TextView h1 = text("NEXT EPISODE", 11, true); h1.setAlpha(.6f); h1.setLetterSpacing(.12f);
-        TextView h2 = text(nextTitle, 16, true); h2.setMaxLines(2); h2.setEllipsize(TextUtils.TruncateAt.END); h2.setPadding(0, dp(3), 0, 0);
+        TextView h2 = text(nextTitle, 16, true); h2.setMaxLines(2); h2.setMaxWidth(dp(330)); h2.setEllipsize(TextUtils.TruncateAt.END); h2.setPadding(0, dp(3), 0, 0);
         nextCount = text(autoNextOn ? "Starting in " + nextSecs + " s" : "Up next", 12, false); nextCount.setAlpha(.7f);
         nextCount.setPadding(0, dp(3), 0, dp(10));
         LinearLayout row = new LinearLayout(this);
@@ -2953,9 +2988,11 @@ public class PlayerActivity extends Activity {
         row.setPadding(dp(2), dp(4), dp(2), dp(2));
         TextView go = chip("Play now", true, v -> { ExoPlayerPlugin.autoNext = true; finishWith(true); });
         TextView no = chip("Not now", false, v -> { if (nextInCredits) dismissNext(); else finishWith(true); });
-        row.addView(go); row.addView(no);
+        row.addView(go);
+        if (inCredits) row.addView(chip("Watch credits", false, v -> watchCreditsNow()));   // a scene in the credits: watch it, the next episode comes after
+        row.addView(no);
         card.addView(h1); card.addView(h2); card.addView(nextCount); card.addView(row);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(290), -2, Gravity.BOTTOM | Gravity.END);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(inCredits ? -2 : dp(290), -2, Gravity.BOTTOM | Gravity.END);   // three buttons in the credits: as wide as they need
         lp.rightMargin = dp(32); lp.bottomMargin = dp(34);
         nextLayer.setBackgroundColor(0);
         nextLayer.addView(card, lp);
@@ -3038,6 +3075,12 @@ public class PlayerActivity extends Activity {
         return true;                                                         // the top or bottom row: nowhere further
     }
 
+    /** "Watch credits": the card goes, the credits (and a scene in them) play to the end, then the next episode starts */
+    private void watchCreditsNow() {
+        nextOn = false; nextInCredits = false; creditsDismissed = true; watchCredits = true;
+        handler.removeCallbacks(nextTick);
+        nextLayer.removeAllViews(); nextLayer.setVisibility(View.GONE);
+    }
     /** "Not now" during the credits: the card goes, the credits play on, and at the end it's back to the show */
     private void dismissNext() {
         nextOn = false; nextInCredits = false; nextRefused = true; creditsDismissed = true;
